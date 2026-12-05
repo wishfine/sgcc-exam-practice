@@ -988,25 +988,37 @@ def build_verified_data_analysis():
 # 4. Quality Filter & Selection from the Extracted Bank
 # ---------------------------------------------------------------------------
 IMG_HINT = re.compile(r"下图|如图|如下[图形表]|下列图形|哪个图形|左图|右图|上图|图中|表\d|见表|根据上述资料|根据以下资料|【资料背景】")
-BAD_OCR = re.compile(r"[𦝁]|(?:[A-D]\s*){3,}|^\s*[.,。，]")
+BAD_OCR = re.compile(
+    r"[𦝁𧑐]|(?:[A-D]\s*){3,}|^\s*[.,。，]|"
+    r"我困|内斋|沉车|《\s*）|（\s*》|项点|授子|难一|来用|网络交接|奇存器|锴误|通历|解忻|答素|答泰|客案|容案|0）|學製|关子|防火墻|"
+    r"微信\d?|免费交流|qq群|q9群|cnto[pn]|aznznogoa|diyikaoshi|公考事业|中公|师说|严正声明|答案及解析|【答案】|【解析】",
+    re.IGNORECASE,
+)
+APT_IN_PRO_RE = re.compile(r"牌照号码|汽车拥有量|填入画横线|填入划横线|这段文字|文段|成语|主旨|公差|排列组合|工程队|甲、乙|某公司|削弱|加强")
 
 
 def quality_score(q: dict) -> int:
     score = 0
     src_str = " ".join(q.get("sourceNames", []))
-    # Prefer official / clean text PDFs over noisy OCR
+    # Prefer official / clean native-text PDFs over scanned OCR
     if "重点看" in src_str:
-        score += 45
+        score += 55
     if "预测模拟题库" in src_str:
-        score += 35
+        score += 45
     if "决胜模拟题库" in src_str:
+        score += 42
+    if "模拟题库" in src_str and "预测模拟题库" not in src_str:
+        score += 36
+    if "2023年国家电网" in src_str:
+        score += 40
+    if "2016年国家电网" in src_str or "2015年国家电网" in src_str or "2014年国家电网" in src_str:
         score += 32
-    if "2023" in src_str or "2022" in src_str or "2021" in src_str or "2020" in src_str:
-        score += 28
     if "1000题" in src_str:
-        score += 25
-    if "江西" in src_str:
+        score += 24
+    if "2022年国家电网" in src_str or "2021年国家电网" in src_str or "2020年国家电网" in src_str:
         score += 20
+    if "江西" in src_str:
+        score += 18
     # Prefer questions with solid explanations
     exp_len = len(q.get("explanation", ""))
     if exp_len >= 25:
@@ -1019,19 +1031,23 @@ def quality_score(q: dict) -> int:
         score += 10
     if "《" in stem or "？" in stem or "（" in stem:
         score += 4
-    # Penalize OCR typos
-    if re.search(r"[力万子困斋通][的为是]|答素|答泰|客案", stem):
-        score -= 50
+    # Penalize OCR-suspect tokens
+    if re.search(r"[力万子困斋通][的为是]|•|：", stem):
+        score -= 15
     return score
 
 
-def is_clean_candidate(q: dict) -> bool:
+def is_clean_candidate(q: dict, subj: str = "") -> bool:
     if not q.get("answer"):
         return False
     stem = q.get("stem", "")
+    exp = q.get("explanation", "")
     if len(stem) < 12 or len(stem) > 480:
         return False
-    if IMG_HINT.search(stem) or BAD_OCR.search(stem):
+    if IMG_HINT.search(stem) or BAD_OCR.search(stem) or BAD_OCR.search(exp):
+        return False
+    # Never allow aptitude/verbal/math-word problems into CS pro subjects!
+    if subj in ("ds", "net", "os", "coa", "db", "newtech") and APT_IN_PRO_RE.search(stem):
         return False
     qtype = q["type"]
     opts = q.get("options", [])
@@ -1052,6 +1068,11 @@ def is_clean_candidate(q: dict) -> bool:
             return False
         if qtype == "multi" and len(q["answer"]) < 2:
             return False
+        # Ensure explanation doesn't contradict answer
+        if exp:
+            m = re.search(r"(?:故选|本题选|正确答案[为是]|答案选|因此，?选择)\s*([A-F]{1,6})(?![a-zA-Z0-9、和与及])", exp)
+            if m and "".join(sorted(set(m.group(1)))) != q["answer"]:
+                return False
     elif qtype == "judge":
         if q["answer"] not in ("√", "×"):
             return False
@@ -1087,7 +1108,7 @@ def main():
     pools = {}
     for subj in ["ds", "net", "os", "coa", "db", "newtech", "culture", "aptitude"]:
         raw = json.load(open(os.path.join(DATA_DIR, "questions", f"{subj}.json"), encoding="utf-8"))
-        clean = [q for q in raw if is_clean_candidate(q)]
+        clean = [q for q in raw if is_clean_candidate(q, subj)]
         # Sort by quality score + deterministic tie-break
         clean.sort(key=lambda q: (-quality_score(q), hashlib.md5(q["id"].encode()).hexdigest()))
         pools[subj] = {

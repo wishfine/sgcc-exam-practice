@@ -113,15 +113,63 @@ describe('Answer Normalization & Grading Rules', () => {
     expect(report.wrongQuestionIds).toEqual(['2', '4']);
   });
 
-  it('round-trips exported state JSON and rejects invalid imports cleanly', () => {
+  it('marks keyless questions as ungraded without adding to wrongBook', () => {
+    const q: Question = {
+      id: 'q_no_key',
+      type: 'single',
+      subject: 'ds',
+      stem: '无标准答案自测题',
+      options: [{ key: 'A', text: '选项A' }, { key: 'B', text: '选项B' }],
+      answer: '',
+      explanation: '',
+      sources: ['s_noans'],
+      sourceNames: ['2022计算机类模拟卷一'],
+    };
+    const state = createInitialUserState();
+    const res = applyAnswerToState(state, q, 'A');
+    expect(res.next.records[q.id]?.ungraded).toBe(true);
+    expect(res.next.wrongBook[q.id]).toBeUndefined();
+  });
+
+  it('round-trips exported state JSON, rejects null/array payloads, and migrates legacy notes', () => {
     const state = createInitialUserState();
     state.readMaterials.push('mat_1');
+    state.notes['q_1'] = '核心口诀';
     const json = exportUserStateJSON(state);
     const restored = parseImportedUserState(json);
     expect(restored).not.toBeNull();
     expect(restored?.readMaterials).toEqual(['mat_1']);
+    expect(restored?.notes['q_1']).toBe('核心口诀');
 
+    // Legacy backup with note only in wrongBook migrates into top-level notes
+    const legacy = JSON.stringify({
+      records: {},
+      wrongBook: {
+        q_old: {
+          questionId: 'q_old',
+          subject: 'ds',
+          wrongCount: 1,
+          correctStreak: 0,
+          lastWrongAnswer: 'A',
+          lastWrongAt: 1,
+          mastered: false,
+          note: '旧版错题笔记',
+        },
+      },
+      theme: 'invalid_theme',
+      examTargetISO: 'not-a-date',
+    });
+    const migrated = parseImportedUserState(legacy);
+    expect(migrated).not.toBeNull();
+    expect(migrated?.notes['q_old']).toBe('旧版错题笔记');
+    expect(migrated?.theme).toBe('light');
+    expect(Number.isNaN(new Date(migrated!.examTargetISO).getTime())).toBe(false);
+
+    // Malformed / null / array payloads MUST be rejected cleanly
     expect(parseImportedUserState('not valid json')).toBeNull();
     expect(parseImportedUserState('{"foo": 123}')).toBeNull();
+    expect(parseImportedUserState('{"records": null, "wrongBook": null}')).toBeNull();
+    expect(parseImportedUserState('{"records": [], "wrongBook": []}')).toBeNull();
+    expect(parseImportedUserState('null')).toBeNull();
   });
 });

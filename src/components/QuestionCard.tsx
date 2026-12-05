@@ -26,6 +26,7 @@ interface QuestionCardProps {
   isBookmarked?: boolean;
   isFlagged?: boolean;
   wrongItem?: WrongItem;
+  note?: string;
   onSelectAnswer?: (answer: string) => void;
   onToggleBookmark?: () => void;
   onToggleFlag?: () => void;
@@ -46,6 +47,7 @@ export function QuestionCard({
   isBookmarked = false,
   isFlagged = false,
   wrongItem,
+  note,
   onSelectAnswer,
   onToggleBookmark,
   onToggleFlag,
@@ -56,10 +58,11 @@ export function QuestionCard({
   onPrev,
   enableKeyboard = false,
 }: QuestionCardProps) {
+  const resolvedNote = note ?? wrongItem?.note ?? '';
   const [multiDraft, setMultiDraft] = useState<string[]>([]);
   const [blankRevealed, setBlankRevealed] = useState(false);
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [noteDraft, setNoteDraft] = useState(wrongItem?.note ?? '');
+  const [noteOpen, setNoteOpen] = useState(Boolean(resolvedNote));
+  const [noteDraft, setNoteDraft] = useState(resolvedNote);
 
   // Reset local interaction draft when switching to a different question
   useEffect(() => {
@@ -70,9 +73,9 @@ export function QuestionCard({
       setMultiDraft([]);
     }
     setBlankRevealed(false);
-    setNoteDraft(wrongItem?.note ?? '');
-    setNoteOpen(Boolean(wrongItem?.note));
-  }, [question.id, userAnswer, question.type]);
+    setNoteDraft(resolvedNote);
+    setNoteOpen(Boolean(resolvedNote));
+  }, [question.id, userAnswer, question.type, resolvedNote]);
 
   const hasAnswered = Boolean(userAnswer && userAnswer.trim().length > 0);
   const showSolution =
@@ -147,13 +150,13 @@ export function QuestionCard({
         }
         return;
       }
-      if (e.key === ' ' && question.type === 'blank') {
+      if (e.key === ' ' && question.type === 'blank' && mode === 'practice' && !hasAnswered) {
         e.preventDefault();
         setBlankRevealed((v) => !v);
         return;
       }
 
-      if (mode === 'practice' && !hasAnswered && question.options.length > 0) {
+      if ((mode === 'exam' || (mode === 'practice' && !hasAnswered)) && question.options.length > 0) {
         const keyMap: Record<string, number> = {
           '1': 0, '2': 1, '3': 2, '4': 3, '5': 4, '6': 5,
           a: 0, b: 1, c: 2, d: 3, e: 4, f: 5,
@@ -406,7 +409,7 @@ export function QuestionCard({
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => onSelectAnswer?.(question.answer)}
+                onClick={() => onSelectAnswer?.(question.answer || '__REMEMBERED__')}
                 className="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition cursor-pointer"
               >
                 ✓ 我记住了（算答对）
@@ -485,13 +488,13 @@ export function QuestionCard({
           )}
 
           {noteOpen && onUpdateNote && (
-            <div className="pt-2 border-t border-line">
+            <div className="pt-2 border-t border-line space-y-1.5">
               <textarea
                 rows={2}
                 value={noteDraft}
                 onChange={(e) => setNoteDraft(e.target.value)}
                 onBlur={() => onUpdateNote(noteDraft)}
-                placeholder="记录这道题的易错点、口诀或公式（失焦自动保存）..."
+                placeholder="记录这道题的易错点、口诀或公式（失焦自动保存，支持所有题目）..."
                 className="w-full rounded-lg p-2.5 text-xs card-surface text-main placeholder:text-mute focus:outline-none focus:border-emerald-500"
               />
             </div>

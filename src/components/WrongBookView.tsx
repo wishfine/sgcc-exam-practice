@@ -5,6 +5,7 @@ import {
   Trash2,
   RotateCcw,
   Bookmark,
+  BookOpen,
   AlertCircle,
   ChevronLeft,
   ChevronRight,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { Manifest, Question, SubjectId, UserState } from '../types';
 import { loadAllQuestions, loadPredictionExams, QUESTION_TYPE_LABEL, SUBJECT_LABEL } from '../utils/dataLoader';
+import { normalizeUserAnswer } from '../utils/scoring';
 import { QuestionCard } from './QuestionCard';
 
 interface WrongBookViewProps {
@@ -45,6 +47,7 @@ export function WrongBookView({
 
   // Focused drill mode over current filtered wrong/bookmarked questions
   const [drillList, setDrillList] = useState<Question[] | null>(null);
+  const [drillModeLabel, setDrillModeLabel] = useState<'wrong' | 'bookmarks'>('wrong');
   const [drillIdx, setDrillIdx] = useState(0);
   const [drillAnswers, setDrillAnswers] = useState<Record<string, string>>({});
 
@@ -112,6 +115,7 @@ export function WrongBookView({
   const startDrill = () => {
     if (resolvedItems.length === 0) return;
     setDrillList(resolvedItems.map((x) => x.question));
+    setDrillModeLabel(subTab === 'bookmarks' ? 'bookmarks' : 'wrong');
     setDrillIdx(0);
     setDrillAnswers({});
   };
@@ -140,18 +144,22 @@ export function WrongBookView({
             退出重刷，返回错题本
           </button>
           <div className="text-xs text-sub">
-            错题集中清零 · <strong className="font-mono text-main">{drillIdx + 1} / {drillList.length}</strong>
-            <span className="ml-2 text-emerald-600 hidden sm:inline">（连续答对2次自动斩题）</span>
+            {drillModeLabel === 'bookmarks' ? '收藏夹专练' : '错题集中清零'} ·{' '}
+            <strong className="font-mono text-main">{drillIdx + 1} / {drillList.length}</strong>
+            {drillModeLabel === 'wrong' && (
+              <span className="ml-2 text-emerald-600 hidden sm:inline">（连续答对2次自动斩题）</span>
+            )}
           </div>
         </div>
 
         <QuestionCard
           question={curQ}
-          indexLabel={`错题 #${drillIdx + 1} / ${drillList.length}`}
+          indexLabel={`${drillModeLabel === 'bookmarks' ? '收藏' : '错题'} #${drillIdx + 1} / ${drillList.length}`}
           mode="practice"
           userAnswer={ua}
           isBookmarked={Boolean(userState.bookmarks[curQ.id])}
           wrongItem={userState.wrongBook[curQ.id]}
+          note={userState.notes[curQ.id] ?? userState.wrongBook[curQ.id]?.note ?? ''}
           onSelectAnswer={(ans) => {
             setDrillAnswers((prev) => ({ ...prev, [curQ.id]: ans }));
             onAnswer(curQ, ans);
@@ -360,6 +368,47 @@ export function WrongBookView({
                 </div>
               </div>
 
+              {question.passage && (
+                <div className="rounded-xl p-3.5 subtle-surface border border-line text-xs space-y-2">
+                  <div className="flex items-center gap-1.5 font-semibold text-main">
+                    <BookOpen className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>{question.passage.title}</span>
+                  </div>
+                  <p className="text-sub leading-relaxed">{question.passage.content}</p>
+                  {question.passage.table && (
+                    <div className="overflow-x-auto rounded-lg border border-line">
+                      <table className="w-full text-[11px] border-collapse">
+                        <thead>
+                          <tr className="bg-emerald-600/10 text-main">
+                            {question.passage.table.headers.map((h, i) => (
+                              <th key={i} className="px-2.5 py-1.5 text-left font-semibold border-b border-line whitespace-nowrap">
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {question.passage.table.rows.map((row, ri) => (
+                            <tr key={ri} className="border-b last:border-b-0 border-line">
+                              {row.map((cell, ci) => (
+                                <td
+                                  key={ci}
+                                  className={`px-2.5 py-1 whitespace-nowrap ${
+                                    ci === 0 ? 'font-medium text-main' : 'font-mono text-sub'
+                                  }`}
+                                >
+                                  {cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="text-sm sm:text-[15px] font-medium text-main leading-relaxed whitespace-pre-line">
                 {question.stem}
               </div>
@@ -367,7 +416,11 @@ export function WrongBookView({
               {question.options.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
                   {question.options.map((o) => {
-                    const isAns = question.answer.includes(o.key);
+                    const normAns = normalizeUserAnswer(question.answer, question.type);
+                    const isAns =
+                      question.type === 'multi'
+                        ? normAns.includes(o.key)
+                        : normAns === o.key;
                     return (
                       <div
                         key={o.key}
@@ -387,7 +440,7 @@ export function WrongBookView({
 
               <div className="rounded-xl p-3 subtle-surface text-xs space-y-1.5">
                 <div className="font-semibold text-emerald-700 dark:text-emerald-400">
-                  标准答案：{question.answer}
+                  标准答案：{question.answer || '原资料未附标准答案'}
                 </div>
                 {question.explanation && (
                   <div className="text-sub leading-relaxed">
@@ -396,19 +449,31 @@ export function WrongBookView({
                 )}
               </div>
 
-              {wrong && (
-                <input
-                  type="text"
-                  defaultValue={wrong.note}
-                  onBlur={(e) => onUpdateNote(question.id, e.target.value)}
-                  placeholder="📝 添加易错笔记/记忆口诀（输入后点击空白自动保存）..."
-                  className="w-full px-3 py-2 rounded-xl text-xs card-surface text-main placeholder:text-mute focus:outline-none focus:border-emerald-500"
-                />
-              )}
+              <SyncedNoteInput
+                value={userState.notes[question.id] ?? wrong?.note ?? ''}
+                onSave={(val) => onUpdateNote(question.id, val)}
+              />
             </div>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+function SyncedNoteInput({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+  return (
+    <input
+      type="text"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => onSave(draft)}
+      placeholder="📝 添加易错笔记/记忆口诀（输入后点击空白自动保存）..."
+      className="w-full px-3 py-2 rounded-xl text-xs card-surface text-main placeholder:text-mute focus:outline-none focus:border-emerald-500"
+    />
   );
 }

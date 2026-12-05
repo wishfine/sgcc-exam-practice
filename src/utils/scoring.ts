@@ -206,6 +206,7 @@ export function applyAnswerToState(
       subject: question.subject,
       userAnswer,
       isCorrect: ok,
+      ...(hasKey ? {} : { ungraded: true }),
       answeredAt: now,
     },
   };
@@ -213,6 +214,7 @@ export function applyAnswerToState(
   const nextWrongBook = { ...prev.wrongBook };
   if (hasKey && !ok) {
     const existing = nextWrongBook[question.id];
+    const existingNote = prev.notes?.[question.id] ?? existing?.note ?? '';
     nextWrongBook[question.id] = {
       questionId: question.id,
       subject: question.subject,
@@ -221,7 +223,7 @@ export function applyAnswerToState(
       lastWrongAnswer: userAnswer,
       lastWrongAt: now,
       mastered: false,
-      note: existing?.note ?? '',
+      note: existingNote,
       snapshot: options?.keepSnapshot ? question : existing?.snapshot,
     };
   } else if (hasKey && ok && nextWrongBook[question.id]) {

@@ -76,8 +76,13 @@ export function App() {
     []
   );
 
+  const needsSnapshot = (q: Question) =>
+    q.id.startsWith('pred_') || q.sources.includes('pred_custom');
+
   const handleAnswer = useCallback((question: Question, rawAnswer: string) => {
-    setUserState((prev) => applyAnswerToState(prev, question, rawAnswer, { keepSnapshot: true }).next);
+    setUserState((prev) =>
+      applyAnswerToState(prev, question, rawAnswer, { keepSnapshot: needsSnapshot(question) }).next
+    );
   }, []);
 
   const handleToggleBookmark = useCallback((question: Question) => {
@@ -90,7 +95,7 @@ export function App() {
           questionId: question.id,
           subject: question.subject,
           addedAt: Date.now(),
-          snapshot: question,
+          ...(needsSnapshot(question) ? { snapshot: question } : {}),
         };
       }
       return { ...prev, bookmarks: nextBm };
@@ -100,6 +105,7 @@ export function App() {
   const handleManualAddWrong = useCallback((question: Question) => {
     setUserState((prev) => {
       const existing = prev.wrongBook[question.id];
+      const existingNote = prev.notes[question.id] ?? existing?.note ?? '';
       return {
         ...prev,
         wrongBook: {
@@ -112,8 +118,8 @@ export function App() {
             lastWrongAnswer: existing?.lastWrongAnswer ?? '手动标记',
             lastWrongAt: Date.now(),
             mastered: false,
-            note: existing?.note ?? '',
-            snapshot: question,
+            note: existingNote,
+            ...(needsSnapshot(question) ? { snapshot: question } : existing?.snapshot ? { snapshot: existing.snapshot } : {}),
           },
         },
       };
@@ -144,14 +150,22 @@ export function App() {
 
   const handleUpdateNote = useCallback((questionId: string, note: string) => {
     setUserState((prev) => {
+      const nextNotes = { ...prev.notes };
+      if (note.trim()) {
+        nextNotes[questionId] = note;
+      } else {
+        delete nextNotes[questionId];
+      }
       const existing = prev.wrongBook[questionId];
-      if (!existing) return prev;
       return {
         ...prev,
-        wrongBook: {
-          ...prev.wrongBook,
-          [questionId]: { ...existing, note },
-        },
+        notes: nextNotes,
+        wrongBook: existing
+          ? {
+              ...prev.wrongBook,
+              [questionId]: { ...existing, note },
+            }
+          : prev.wrongBook,
       };
     });
   }, []);
@@ -164,18 +178,34 @@ export function App() {
     });
   }, []);
 
-  const handleUpdateExamSession = useCallback((examId: string, session: ExamSessionState) => {
-    setUserState((prev) => ({
-      ...prev,
-      examSessions: {
-        ...prev.examSessions,
-        [examId]: session,
-      },
-    }));
-  }, []);
+  const handleUpdateExamSession = useCallback(
+    (
+      examId: string,
+      sessionOrUpdater:
+        | ExamSessionState
+        | ((prev: ExamSessionState | undefined) => ExamSessionState | undefined)
+    ) => {
+      setUserState((prev) => {
+        const nextSess =
+          typeof sessionOrUpdater === 'function'
+            ? sessionOrUpdater(prev.examSessions[examId])
+            : sessionOrUpdater;
+        if (!nextSess) return prev;
+        return {
+          ...prev,
+          examSessions: {
+            ...prev.examSessions,
+            [examId]: nextSess,
+          },
+        };
+      });
+    },
+    []
+  );
 
   const handleImportExamWrongs = useCallback(
     (questions: Question[], answers: Record<string, string>): number => {
+      if (questions.length === 0) return 0;
       const now = Date.now();
       setUserState((prev) => {
         const nextWb = { ...prev.wrongBook };
@@ -190,8 +220,8 @@ export function App() {
             lastWrongAnswer: ua || '未作答',
             lastWrongAt: now,
             mastered: false,
-            note: existing?.note ?? '',
-            snapshot: q,
+            note: prev.notes[q.id] ?? existing?.note ?? '',
+            ...(needsSnapshot(q) ? { snapshot: q } : existing?.snapshot ? { snapshot: existing.snapshot } : {}),
           };
         }
         return { ...prev, wrongBook: nextWb };

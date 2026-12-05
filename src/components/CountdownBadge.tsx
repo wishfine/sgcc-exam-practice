@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock, Edit3, Check } from 'lucide-react';
+import { Clock, Edit3, Check, X } from 'lucide-react';
 
 interface CountdownBadgeProps {
   targetISO: string;
@@ -58,6 +58,10 @@ export function CountdownBadge({ targetISO, onChangeTarget, compact }: Countdown
           type="datetime-local"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleSave();
+            if (e.key === 'Escape') setEditing(false);
+          }}
           className="bg-transparent text-main border border-line rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-emerald-500"
         />
         <button
@@ -66,6 +70,13 @@ export function CountdownBadge({ targetISO, onChangeTarget, compact }: Countdown
           title="保存考试时间"
         >
           <Check className="w-3.5 h-3.5" />
+        </button>
+        <button
+          onClick={() => setEditing(false)}
+          className="p-1 rounded border border-line text-mute hover:text-main cursor-pointer"
+          title="取消"
+        >
+          <X className="w-3.5 h-3.5" />
         </button>
       </div>
     );

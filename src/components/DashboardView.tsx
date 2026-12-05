@@ -9,6 +9,7 @@ import {
   Download,
   Upload,
   CheckCircle2,
+  AlertCircle,
   Flame,
   Layers,
 } from 'lucide-react';
@@ -24,22 +25,26 @@ interface DashboardViewProps {
 
 export function DashboardView({ manifest, userState, onNavigate, onImportState }: DashboardViewProps) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [importMsg, setImportMsg] = useState<string>('');
+  const [importStatus, setImportStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   const recordsArr = Object.values(userState.records);
   const totalPracticed = recordsArr.length;
-  const totalCorrect = recordsArr.filter((r) => r.isCorrect).length;
-  const accuracy = totalPracticed > 0 ? Math.round((totalCorrect / totalPracticed) * 100) : 0;
+  const gradedRecords = recordsArr.filter((r) => !r.ungraded);
+  const totalCorrect = gradedRecords.filter((r) => r.isCorrect).length;
+  const accuracy = gradedRecords.length > 0 ? Math.round((totalCorrect / gradedRecords.length) * 100) : 0;
 
   const activeWrongCount = Object.values(userState.wrongBook).filter((w) => !w.mastered).length;
   const masteredWrongCount = Object.values(userState.wrongBook).filter((w) => w.mastered).length;
   const bookmarkCount = Object.keys(userState.bookmarks).length;
 
-  const subjectPracticedMap = new Map<SubjectId, { done: number; correct: number }>();
+  const subjectPracticedMap = new Map<SubjectId, { done: number; graded: number; correct: number }>();
   for (const r of recordsArr) {
-    const cur = subjectPracticedMap.get(r.subject) ?? { done: 0, correct: 0 };
+    const cur = subjectPracticedMap.get(r.subject) ?? { done: 0, graded: 0, correct: 0 };
     cur.done += 1;
-    if (r.isCorrect) cur.correct += 1;
+    if (!r.ungraded) {
+      cur.graded += 1;
+      if (r.isCorrect) cur.correct += 1;
+    }
     subjectPracticedMap.set(r.subject, cur);
   }
 
@@ -65,12 +70,12 @@ export function DashboardView({ manifest, userState, onNavigate, onImportState }
     const parsed = parseImportedUserState(text);
     if (parsed) {
       onImportState(parsed);
-      setImportMsg('学习记录与错题本导入成功！');
+      setImportStatus({ ok: true, text: '学习记录与错题本导入成功！' });
     } else {
-      setImportMsg('导入失败：文件格式不正确');
+      setImportStatus({ ok: false, text: '导入失败：文件格式不正确' });
     }
     e.target.value = '';
-    setTimeout(() => setImportMsg(''), 3500);
+    setTimeout(() => setImportStatus(null), 3500);
   };
 
   return (
@@ -132,7 +137,7 @@ export function DashboardView({ manifest, userState, onNavigate, onImportState }
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-bold text-main font-mono">{totalPracticed}</span>
             <span className="text-sm font-semibold text-emerald-600">
-              {totalPracticed > 0 ? `${accuracy}%` : '--'}
+              {gradedRecords.length > 0 ? `${accuracy}%` : '--'}
             </span>
           </div>
           <div className="text-xs text-mute mt-1">
@@ -268,9 +273,9 @@ export function DashboardView({ manifest, userState, onNavigate, onImportState }
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {manifest.subjects.map((subj) => {
-            const stat = subjectPracticedMap.get(subj.id) ?? { done: 0, correct: 0 };
+            const stat = subjectPracticedMap.get(subj.id) ?? { done: 0, graded: 0, correct: 0 };
             const pct = subj.count > 0 ? Math.min(100, Math.round((stat.done / subj.count) * 100)) : 0;
-            const acc = stat.done > 0 ? Math.round((stat.correct / stat.done) * 100) : null;
+            const acc = stat.graded > 0 ? Math.round((stat.correct / stat.graded) * 100) : null;
             return (
               <button
                 key={subj.id}
@@ -315,10 +320,18 @@ export function DashboardView({ manifest, userState, onNavigate, onImportState }
         <div className="text-xs text-sub">
           <strong className="text-main">本地自动保存：</strong>
           所有刷题记录、错题本、笔记与预测卷进度实时保存在浏览器本地，支持导出 JSON 备份或跨设备导入。
-          {importMsg && (
-            <span className="ml-2 inline-flex items-center gap-1 text-emerald-600 font-semibold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              {importMsg}
+          {importStatus && (
+            <span
+              className={`ml-2 inline-flex items-center gap-1 font-semibold ${
+                importStatus.ok ? 'text-emerald-600' : 'text-rose-600'
+              }`}
+            >
+              {importStatus.ok ? (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              ) : (
+                <AlertCircle className="w-3.5 h-3.5" />
+              )}
+              {importStatus.text}
             </span>
           )}
         </div>

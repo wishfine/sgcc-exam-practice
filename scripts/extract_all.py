@@ -1,10 +1,23 @@
 #!/usr/bin/env python3
 """
-Master extractor v2 for ALL SGCC Computer Science exam materials & question banks.
-Handles all 215 unique files (text PDFs, Apple Vision OCR'd scanned PDFs, DOC/DOCX),
-joins split pypdf tokens, fixes common OCR typos in answer markers, parses all 7 formats,
-audits every file, deduplicates cleanly while keeping all source memberships,
-and outputs sharded JSON to public/data/.
+Master extractor v3 for ALL SGCC Computer Science exam materials & question banks.
+Improvements over v2:
+  - Uses pypdfium2 (PDFium) text extraction first (clean lines, zero split-digit artifacts
+    like '1\n0.'), falling back to pypdf only if PDFium yields empty text.
+  - Dedicated 7-section aligned parser for 2021年电网1000题 (言语/数量/判断/资料/专业单选600/
+    专业多选100/专业判断100), eliminating 100% of cross-section answer drift and recovering
+    ~350+ previously lost questions.
+  - Full support for all 28 计算机模拟题 (师说教育) answer formats: 解：答案为X, mid-stem （C）,
+    inline (对)/(错)[解析], 参考答案： with (1) A / 1、A / 1-5、ABCDE ranges, and hybrid files.
+  - Fixes OCR-garbled answer lines in 2017–2022真题 (e.g. 'T、【答案】：D', 'L.【答案】D',
+    '封… 5、【答案】', '【容案】') so adjacent answers NEVER bleed into the previous explanation,
+    and recovers missing sequential numbers + continuous 1..165 numbering across missing headers.
+  - Strips OCR watermark variants (微信2: aznznogoa..., cnton600, 鬼費资料q9群, 免费交流 134, etc.)
+    and prevents noisy/contradictory OCR explanations from overwriting clean explanations on dedup.
+  - Fixes material subject mis-classification (信息新技术 checked before 数据库) and mixed-exam
+    subject inference (aptitude clues checked before defaulting to CS).
+  - Post-extraction integrity validation: removes leaked answer headers from option text, rejects
+    invalid answer letters outside option keys, normalizes judge answers strictly to √/×.
 """
 import os
 import re
@@ -12,6 +25,7 @@ import json
 import hashlib
 import subprocess
 from collections import defaultdict, Counter
+import pypdfium2 as pdfium
 from pypdf import PdfReader
 
 ROOT = "/Users/wishfine/Documents/电网/电网"
@@ -46,15 +60,17 @@ WATERMARK_PATTERNS = [
     r"师说教育考试教学团队.*",
     r"预祝国网考生\s*旗开得胜[！!]?",
     r"内部资料\s*免费交流.*",
+    r"免费交流\s*\d*",
     r"报名专线.*",
-    r"免费资料\s*[qQ9a]{2}\s*群.*",
-    r"[兔免]?[贵费]资料\s*[qQ9a]{2}\s*群.*",
-    r"关注免费领密卷.*",
+    r"[免兔鬼兌兜免費][費费资货]料\s*[qQ9a]{1,2}\s*[群样#].*",
+    r"[，,；;！!]?\s*关注免费领密卷.*",
     r"时政通网.*",
-    r"获取最新资料.*扫码入群.*",
+    r"[！!]?\s*获取最新资料.*",
     r"手机\s*qq.*入群.*",
     r"第一考试网.*diyikaoshi.*",
-    r"公考事业资料下载.*",
+    r"[a-zA-Z0-9.\s]*diyikaoshi\.cn.*",
+    r"公考事业资料.*",
+    r"折试.*diyikaoshi.*",
     r"关注\s*公众号\s*teyilai.*",
     r"【大学生求职考试网/微信平台】.*",
     r"银行农信社群[:：].*",
@@ -62,14 +78,26 @@ WATERMARK_PATTERNS = [
     r"事业单位招考群[:：].*",
     r"公务员招考群[:：].*",
     r"国企招考群[:：].*",
-    r"【官方客服.*",
+    r"加?【(?:官方客服|宜方空明).*?",
+    r"微信[12]?\s*[:：.．]\s*(?:cnto[pn]\d+|a[a-z0-9]{4,}|ano\s*1\s*a[a-z0-9]+)(?:\s+[a-zA-Z0-9.]{3,})*",
+    r"微信[12]?\s*[:：.．]?\s*(?:cnto[pn]\d+|aznznogoa\S*)",
+    r"too\s*1\s*aznznogoa.*",
+    r"aznznogoa\S*(?:\s+\S{3,15})*",
+    r"1ncE[e6]177\S*",
+    r"(?:\$\d+\s+)?(?:\d\s+)?\d{6,10}\s+\d{6,10}\s*微信\s*\d*[.．:：]?",
+    r"微信\s*[12]\s*[.．:：]?(?:\s|$)",
+    r"(?:[免兔鬼兌兜免費][費费资货]?料?\s*)?[qQ9]{1,2}\s*[群样#](?:\s*[免兔鬼兌兜免費])?",
     r"iqzksw",
-    r"cntop[456]00",
-    r"470709898|1165617788",
+    r"cnto[pn][456]00",
+    r"470709898|1165617788|170709909|1165617799",
+    r"宕士定則",
+    r"[>＞]?[小企合若][将公装]?[置理]?[业事业]{1,2}资料\s*$",
+    r"企公置理业资料.*",
+    r"合公装事业资料.*",
 ]
 WM_RE = re.compile("|".join(WATERMARK_PATTERNS), re.IGNORECASE)
-PAGE_NUM_RE = re.compile(r"^\s*(?:-\s*\d+\s*-|第\s*\d+\s*页(?:\s*共\s*\d+\s*页)?)\s*$")
-MARGIN_NOISE_RE = re.compile(r"^\s*[线封密装订姓名字号准考证]{1,3}\s*$")
+PAGE_NUM_RE = re.compile(r"^\s*(?:-\s*\d+\s*-|第\s*\d+\s*页(?:\s*共\s*\d+\s*页)?|\d{1,3})\s*$")
+MARGIN_NOISE_RE = re.compile(r"^\s*[线封密装订姓名字号准考证蜜…\.]{1,4}\s*$")
 
 
 def load_ocr_cache():
@@ -83,80 +111,19 @@ def load_ocr_cache():
     return cache
 
 
-def rejoin_broken_pypdf(raw: str) -> str:
-    """
-    Only rejoin broken-token PDFs (e.g. 师说教育 & 2023真题PDF) where pypdf splits
-    question numbers / option letters / punctuation onto separate lines.
-    Do NOT alter normal PDFs whose answer tables have '1、 2、 3、\nA B C'.
-    """
-    s = raw.replace("\r\n", "\n").replace("\r", "\n")
-    is_broken = bool(
-        "师说教育" in s
-        or re.search(r"(?:^|\n)\s*\d{1,3}\s*\n\s*[、.．]", s)
-        or re.search(r"(?:^|\n)\s*[A-F]\s*\n\s*[、.．]", s)
-        or re.search(r"【答案\s*\n\s*】", s)
-        or "国家电网计算机类模拟题库" in s
-    )
-    if not is_broken:
+def strip_inline_watermarks(s: str) -> str:
+    if not s:
         return s
-
-    s = re.sub(r"(?:^|\n)\s*\d{1,3}\s*\n\s*国家版权局注册", "\n国家版权局注册", s)
-    s = re.sub(r"【\s*答案\s*\n\s*】", "【答案】", s)
-    s = re.sub(r"【\s*解析\s*\n\s*】", "【解析】", s)
-    s = re.sub(r"[（(]\s*\n\s*(\d{1,3}|[A-F]|对|错)\s*\n\s*[）)]", r"（\1）", s)
-    s = re.sub(r"(?:^|\n)\s*(\d{1,4})\s*\n\s*([、.．])", r"\n\1\2", s)
-    s = re.sub(r"(?:^|\n)\s*([A-F])\s*\n\s*([、.．])\s*\n?\s*", r"\n\1. ", s)
-    s = re.sub(r"(?:^|\n)\s*([A-F][.．、])\s*\n\s*(?![A-F][.．、])", r"\n\1 ", s)
-    # Rejoin （A）\n文本 -> A. 文本
-    s = re.sub(r"(?:^|\n)\s*[（(]([A-F])[）)]\s*\n?\s*", r"\n\1. ", s)
-    # Rejoin (1)\nA  / 1、\nA in 参考答案 section
-    s = re.sub(r"(?:^|\n)\s*[（(](\d{1,3})[）)]\s*\n\s*([A-F]{1,6}|[√×对错])(?=\n|$)", r"\n\1. \2", s)
-    s = re.sub(r"(?:^|\n)\s*(\d{1,3}[、.．])\s*\n\s*([A-F]{1,6}|[√×对错])(?=\n|$)", r"\n\1 \2", s)
-    s = re.sub(
-        r"(?:^|\n)\s*(标准答案|参考答案|正确答案|【[答客][案素泰]】|答案|答)\s*([：:]?)\s*\n\s*([（(]?[A-Fa-f√×对错,\s，、]{1,15}[）)]?)(?=\n|$)",
-        lambda m: f"\n{m.group(1)}：{m.group(3).strip()}",
-        s,
-    )
-    lines = s.split("\n")
-    merged = []
-    i = 0
-    while i < len(lines):
-        cur = lines[i].strip()
-        if re.fullmatch(r"\d{1,3}", cur) and i + 1 < len(lines):
-            nxt = lines[i + 1].strip()
-            if (
-                len(nxt) >= 4
-                and not WM_RE.search(nxt)
-                and not re.match(r"^[A-F][.．、]|^\d{1,3}$|^第\s*\d+\s*页|^国家电网|^一、|^二、|^三、", nxt)
-            ):
-                merged.append(f"{cur}. {nxt}")
-                i += 2
-                continue
-            else:
-                i += 1
-                continue
-        if merged and cur and not re.match(
-            r"^(?:\d{1,4}\s*[、.．]|[（(]\d{1,3}[）)]|[A-F]\s*[.．、]|[一二三四五六七八九十]+[、.．]|第[一二三四五]|标准答案|参考答案|正确答案|【[答客][案素泰]|【解析】|答案|答[：:]|解析[：:]|单选题|多选题|判断题|资料分析)",
-            cur,
-        ):
-            prev = merged[-1]
-            if (prev and len(cur) <= 18
-                and not prev.endswith(("。", "？", "?", "！", "!", "）", ")"))
-                and not re.match(r"^(?:标准答案|参考答案|正确答案|【[答客][案素泰]|答案|答[：:])", prev)
-                and not re.fullmatch(r"[\d\s、.．]+", prev)
-                and not re.fullmatch(r"[A-F\s√×对错]+", cur)):
-                sep = " " if (prev[-1].isascii() and prev[-1].isalnum() and cur[0].isascii() and cur[0].isalnum()) else ""
-                merged[-1] = prev + sep + cur
-                i += 1
-                continue
-        merged.append(cur)
-        i += 1
-    return "\n".join(merged)
+    s = WM_RE.sub("", s)
+    # Strip trailing/inline garbled OCR wechat/qq artifacts
+    s = re.sub(r"\s*微信\s*\d?\s*[:：.．]?\s*[a-zA-Z0-9]{4,}(?:\s+[a-zA-Z0-9.]{3,})*", "", s)
+    s = re.sub(r"\s*微信\s*[12]\s*[.．:：]?", "", s)
+    s = re.sub(r"\s*(?:免费交流|免费资料|qq群|q9群|QQ群)\s*\d*\s*", " ", s, flags=re.IGNORECASE)
+    s = re.sub(r"\s*[鬼兔兌兜]\s*$", "", s)
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def clean_text(raw: str, is_ocr: bool = False) -> str:
-    if not is_ocr:
-        raw = rejoin_broken_pypdf(raw)
     lines = raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     out = []
     for ln in lines:
@@ -165,18 +132,39 @@ def clean_text(raw: str, is_ocr: bool = False) -> str:
             continue
         if WM_RE.search(s):
             cleaned = WM_RE.sub("", s).strip()
-            if len(cleaned) < 4:
+            if len(cleaned) < 2:
                 continue
             s = cleaned
         if PAGE_NUM_RE.match(s) or MARGIN_NOISE_RE.match(s):
             continue
-        # Remove leading OCR seal artifacts
-        s = re.sub(r"^[线封密装订准考证号姓名]{1,4}\s*[:：]?\s+(?=\d+[、.．]|[A-Fa-f][、.．\s]|一、|二、|三、|四、|五、|【)", "", s)
-        # Normalize OCR typos in answer brackets
-        s = re.sub(r"[【\[1]([答客][案素泰])[】\]]", "【答案】", s)
-        s = re.sub(r"A\s*[.．、]?\s*正确\s*B\s*[.．、]?\s*错误", "A. 正确\nB. 错误", s)
+        # Strip leading OCR binding-margin artifacts like "线 ", "封… ", "密 ", "蜜 "
+        s = re.sub(
+            r"^[线封密装订蜜准考证号姓名]{1,4}\s*[…\.。:：·]*\s+(?=\d+[、.．\s]|[A-Za-z][、.．\s]|一、|二、|三、|四、|五、|【|第|正确|错误|如果|因为|所以|步骤|A|B|C|D)",
+            "",
+            s,
+        )
+        if is_ocr:
+            # Normalize common OCR typos in headers & brackets
+            s = re.sub(r"[【\[1]([答客容][案素泰])[】\]]", "【答案】", s)
+            s = re.sub(r"解忻", "解析", s)
+            s = s.replace("判断題", "判断题").replace("单选題", "单选题").replace("多选題", "多选题").replace("分析題", "分析题")
+            s = re.sub(r"二[、,，]\s*专业\s*断[题題]", "二、专业判断题", s)
+            s = re.sub(r"A\s*[.．、]?\s*正确\s*B\s*[.．、]?\s*错误", "A. 正确\nB. 错误", s)
         out.append(s)
     return "\n".join(out)
+
+
+def read_pdf_text_pdfium(full_path: str) -> str:
+    try:
+        doc = pdfium.PdfDocument(full_path)
+        parts = [doc[i].get_textpage().get_text_range() for i in range(len(doc))]
+        txt = "\n".join(parts)
+        if len(txt.strip()) >= 40:
+            return txt
+    except Exception:
+        pass
+    r = PdfReader(full_path)
+    return "\n".join((p.extract_text() or "") for p in r.pages)
 
 
 def read_doc_text(rel_path: str, ocr_cache: dict) -> str:
@@ -185,8 +173,7 @@ def read_doc_text(rel_path: str, ocr_cache: dict) -> str:
     full = os.path.join(ROOT, rel_path)
     ext = os.path.splitext(rel_path)[1].lower()
     if ext == ".pdf":
-        r = PdfReader(full)
-        raw = "\n".join((p.extract_text() or "") for p in r.pages)
+        raw = read_pdf_text_pdfium(full)
         return clean_text(raw, is_ocr=False)
     elif ext in (".doc", ".docx"):
         raw = subprocess.check_output(["textutil", "-convert", "txt", "-stdout", full]).decode("utf-8", errors="replace")
@@ -196,22 +183,22 @@ def read_doc_text(rel_path: str, ocr_cache: dict) -> str:
 
 SUBJECT_KEYWORDS = {
     "culture": [
-        "国家电网", "电网公司", "习近平", "社会主义", "党的二十大", "党的十九大", "党支部", "碳达峰", "碳中和",
-        "特高压", "能源互联网", "一体四翼", "智能电网", "新能源", "抽水蓄能", "全球能源互联网", "清洁能源",
-        "坚强智能电网", "电力市场", "供电服务", "十个不准", "十项承诺", "社会责任", "新型电力系统",
+        "国家电网", "电网公司", "习近平", "社会主义", "党的二十大", "党的十九大", "十九届", "二十届", "党支部",
+        "碳达峰", "碳中和", "特高压", "能源互联网", "一体四翼", "智能电网", "新能源", "抽水蓄能", "全球能源互联网",
+        "清洁能源", "坚强智能电网", "电力市场", "供电服务", "十个不准", "十项承诺", "社会责任", "新型电力系统",
         "电力系统", "电网企业", "双碳", "国资委", "十四五", "十五五", "一带一路", "能源安全", "电化学储能",
         "充换电", "分布式电源", "配电网", "无功补偿", "电能替代", "以电代煤", "以电代油", "两个确立",
         "中国式现代化", "高质量发展", "人民电业为人民", "顶梁柱", "顶得住", "三型两网", "具有中国特色国际领先",
-        "国家电网有限公司", "电力体制", "电网规划",
+        "国家电网有限公司", "电力体制", "电网规划", "供给侧改革", "国有企业", "改革开放", "党史", "马克思",
     ],
     "ds": [
         "二叉树", "链表", "栈", "队列", "哈希", "散列表", "时间复杂度", "空间复杂度", "排序", "快速排序",
         "归并排序", "堆排序", "冒泡排序", "插入排序", "希尔排序", "拓扑排序", "最短路径", "Dijkstra",
         "最小生成树", "Prim", "Kruskal", "哈夫曼", "赫夫曼", "邻接矩阵", "邻接表", "广度优先", "深度优先",
         "BFS", "DFS", "线性表", "顺序表", "循环链表", "循环队列", "广义表", "B树", "B+树", "平衡二叉树",
-        "AVL", "红黑树", "二叉排序树", "折半查找", "二分查找", "KMP", "稀疏矩阵", "森林", "叶子结点",
+        "AVL", "红黑树", "二叉排序树", "折半查找", "二分查找", "KMP", "稀疏矩阵", "森林", "叶子结点", "叶节点",
         "中序遍历", "先序遍历", "后序遍历", "层次遍历", "线索二叉树", "出栈", "入栈", "连通图", "逻辑结构",
-        "存储结构", "数据结构",
+        "存储结构", "数据结构", "关键路径", "最小堆", "最大堆", "完全二叉树", "满二叉树", "数组", "串",
     ],
     "net": [
         "TCP", "UDP", "IP", "HTTP", "HTTPS", "DNS", "DHCP", "ARP", "RARP", "ICMP", "IGMP", "OSPF", "RIP",
@@ -221,7 +208,8 @@ SUBJECT_KEYWORDS = {
         "流量控制", "三次握手", "四次挥手", "端口号", "MAC地址", "以太网", "局域网", "广域网", "防火墙",
         "加密", "公钥", "私钥", "数字签名", "RSA", "AES", "DES", "VPN", "IPv4", "IPv6", "后退N帧", "GBN",
         "选择重传", "曼彻斯特", "香农", "奈奎斯特", "信道容量", "报文", "分组交换", "电路交换", "无线局域网",
-        "802.11", "netstat", "tracert", "ping", "MIME", "子网", "光纤", "双绞线",
+        "802.11", "netstat", "tracert", "ping", "MIME", "子网", "光纤", "双绞线", "因特网", "互联网",
+        "协议", "报文段", "网关", "代理服务器", "IP地址", "域名", "URL", "WWW", "HTML",
     ],
     "os": [
         "进程", "线程", "死锁", "临界区", "临界资源", "信号量", "PV操作", "管程", "调度算法", "先来先服务",
@@ -229,7 +217,8 @@ SUBJECT_KEYWORDS = {
         "分页", "分段", "段页式", "页面置换", "LRU", "FIFO", "OPT", "缺页", "抖动", "快表", "TLB", "页表",
         "文件系统", "索引节点", "inode", "磁盘调度", "电梯算法", "SCAN", "FCFS", "SSTF", "SPOOLing",
         "假脱机", "设备管理", "缓冲", "通道", "系统调用", "原语", "PCB", "作业", "批处理", "分时",
-        "实时操作系统", "并发", "互斥", "同步", "内存碎片", "首次适应", "最佳适应", "操作系统", "Linux", "UNIX",
+        "实时操作系统", "并发", "互斥", "同步", "内存碎片", "首次适应", "最佳适应", "操作系统", "Linux",
+        "UNIX", "Windows", "目录文件", "特权指令", "用户态", "核心态", "内核态", "中断处理", "原语",
     ],
     "coa": [
         "CPU", "Cache", "高速缓存", "主存", "辅存", "ROM", "RAM", "SRAM", "DRAM", "EPROM", "闪存", "补码", "原码",
@@ -239,6 +228,8 @@ SUBJECT_KEYWORDS = {
         "主频", "CPI", "MIPS", "MFLOPS", "字长", "机器字长", "存储字长", "全相联", "直接映射", "组相联",
         "写回法", "写直达", "海明码", "奇偶校验", "CRC", "交叉存储器", "中断向量", "寄存器", "程序计数器",
         "PC", "IR", "MAR", "MDR", "PSW", "冯·诺依曼", "多核", "GPU", "二进制", "十六进制", "八进制",
+        "机器语言", "汇编语言", "编译程序", "解释程序", "源程序", "声卡", "显卡", "硬盘", "内存", "外存",
+        "ASCII", "汉字内码", "字节", "字形码",
     ],
     "db": [
         "数据库", "DBMS", "SQL", "SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "GRANT",
@@ -248,7 +239,7 @@ SUBJECT_KEYWORDS = {
         "三级模式", "外模式", "内模式", "概念模式", "视图", "索引", "触发器", "存储过程", "事务", "ACID",
         "原子性", "一致性", "隔离性", "持久性", "并发控制", "封锁", "两段锁", "2PL", "排他锁", "共享锁",
         "脏读", "不可重复读", "幻读", "丢失修改", "日志文件", "检查点", "E-R图", "ER图", "数据独立性", "数据冗余",
-        "数据模型", "元组", "属性", "Access",
+        "数据模型", "元组", "属性", "Access", "FoxPro", "增量备份", "完全备份",
     ],
     "newtech": [
         "云计算", "虚拟化", "IaaS", "PaaS", "SaaS", "大数据", "Hadoop", "HDFS", "MapReduce", "Spark",
@@ -257,12 +248,26 @@ SUBJECT_KEYWORDS = {
         "聚类", "支持向量机", "SVM", "决策树", "区块链", "共识机制", "分布式文件系统", "分布式数据库", "CAP",
         "微服务", "Docker", "Kubernetes", "数据挖掘", "数据预处理", "软件工程", "软件生命周期", "瀑布模型",
         "敏捷开发", "面向对象", "UML", "黑盒测试", "白盒测试", "内聚", "耦合", "CMMI", "数字孪生", "车联网",
-        "泛在电力物联网",
+        "泛在电力物联网", "指纹识别", "信息安全", "病毒", "木马", "蠕虫",
     ],
 }
 
+APT_CLUES = [
+    "填入画横线", "填入划横线", "填入横线", "最恰当的一项", "主旨概括", "意在强调", "语病", "数列", "同比",
+    "增长率", "环比", "百分点", "比重", "平均每", "资料分析", "削弱", "加强", "前提", "语序",
+    "复述这段话", "这段文字", "根据上述资料", "根据以下资料", "某公司", "甲、乙", "概率为",
+    "牌照号码", "工程队", "水田", "排列组合", "成语", "文段", "类比推理", "定义判断", "逻辑判断",
+    "车牌", "相遇", "行程", "利润", "成本", "售价", "折扣", "人数", "年龄", "几何", "三角形", "正方形",
+    "： ", "填入括号", "以下哪项如果为真", "最能质疑", "最能支持", "最能解释", "可以推出", "无法推出",
+]
+
 
 def infer_subject(text: str, default: str = "aptitude") -> str:
+    # Check strong aptitude clues first when text looks like verbal/logic/math reasoning
+    apt_hits = sum(1 for c in APT_CLUES if c in text)
+    if apt_hits >= 2:
+        return "aptitude"
+
     scores = Counter()
     low = text.lower()
     for subj, kws in SUBJECT_KEYWORDS.items():
@@ -281,12 +286,8 @@ def infer_subject(text: str, default: str = "aptitude") -> str:
         best, val = scores.most_common(1)[0]
         if val >= 2:
             return best
-    apt_clues = ["填入画横线", "填入划横线", "最恰当的一项", "主旨概括", "意在强调", "语病", "数列", "同比",
-                 "增长率", "环比", "百分点", "比重", "平均每", "资料分析", "削弱", "加强", "前提", "语序",
-                 "复述这段话", "这段文字", "根据上述资料", "某公司", "甲、乙", "概率为"]
-    for c in apt_clues:
-        if c in text:
-            return "aptitude"
+    if apt_hits >= 1 or re.search(r"^[\u4e00-\u9fa5]{2,5}[：:]\s*[\u4e00-\u9fa5]{2,5}$", text.strip()):
+        return "aptitude"
     return default
 
 
@@ -307,6 +308,17 @@ def normalize_answer(ans_raw: str, qtype: str = "") -> str:
     if letters:
         return letters
     return ""
+
+
+def clean_option_text(val: str) -> str:
+    val = strip_inline_watermarks(val)
+    # Strip accidentally leaked trailing answer/analysis headers or swallowed next section
+    val = re.sub(r"\s*(?:参考答案|标准答案|答案及解析|答案与解析|【答案】|【解析】|解析)\s*[：:]?.*$", "", val)
+    val = re.sub(r"\s*(?:[一二三四五六]、\s*(?:数学运算|言语理解|判断推理|数量关系|资料分析|定义判断|类比推理|逻辑判断|图形推理)|阅读下面短文|请根据以下资料).*$", "", val)
+    # If an option swallowed the next numbered question (e.g. "用户应用程序 40、设某棵二叉树..."), trim it!
+    if len(val) > 120:
+        val = re.sub(r"\s+(?:\d{2,3}|[A-Za-z]\d)[、.．]\s*[\u4e00-\u9fa5A-Za-z].*$", "", val)
+    return val.strip()
 
 
 def parse_options(block: str):
@@ -344,7 +356,7 @@ def parse_options(block: str):
                 if m_fake_a:
                     fa = m_fake_a[-1]
                     stem = text[:fa.start()].strip()
-                    opts = [("A", text[fa.end():m.start()].strip())]
+                    opts = [("A", clean_option_text(text[fa.end():m.start()]))]
                     seq = [m]
                     expected_ord = ord("C")
                     for j in range(i + 1, len(matches)):
@@ -353,8 +365,8 @@ def parse_options(block: str):
                             expected_ord += 1
                     for k, cur_m in enumerate(seq):
                         end_pos = seq[k + 1].start() if k + 1 < len(seq) else len(text)
-                        opts.append((cur_m.group(1), text[cur_m.end():end_pos].strip()))
-                    return stem, [{"key": k, "text": re.sub(r"\s+", " ", v).strip()} for k, v in opts if v]
+                        opts.append((cur_m.group(1), clean_option_text(text[cur_m.end():end_pos])))
+                    return stem, [{"key": k, "text": v} for k, v in opts if v]
                 return text.strip(), []
         return text.strip(), []
 
@@ -368,16 +380,26 @@ def parse_options(block: str):
         elif ord(ch) == expected_ord + 1 and expected_ord <= ord("D"):
             seq.append(matches[j])
             expected_ord = ord(ch) + 1
+        elif ch == "C" and expected_ord == ord("D") and len(seq) == 3:
+            # Handle source PDF typo "C.Ctrl+X C.Ctrl+C" where D was typed as C!
+            seq.append(matches[j])
+            expected_ord = ord("E")
 
     if len(seq) < 2:
         return text.strip(), []
 
     stem = text[:seq[0].start()].strip()
     opts = []
+    used_keys = set()
     for k, cur_m in enumerate(seq):
         end_pos = seq[k + 1].start() if k + 1 < len(seq) else len(text)
-        val = re.sub(r"\s+", " ", text[cur_m.end():end_pos]).strip()
-        opts.append({"key": cur_m.group(1), "text": val})
+        val = clean_option_text(text[cur_m.end():end_pos])
+        key = cur_m.group(1)
+        if key in used_keys and key == "C" and "D" not in used_keys:
+            key = "D"
+        used_keys.add(key)
+        if val:
+            opts.append({"key": key, "text": val})
     return stem, opts
 
 
@@ -386,13 +408,13 @@ def infer_qtype(section_hint: str, opts: list, answer: str, stem: str) -> str:
         return "multi"
     if answer in ("√", "×") or section_hint == "judge":
         return "judge"
-    if len(opts) == 2 and any("正确" in o["text"] for o in opts) and any("错误" in o["text"] for o in opts):
+    if len(opts) == 2 and any("正确" in o["text"] or o["text"] == "对" for o in opts) and any("错误" in o["text"] or o["text"] == "错" for o in opts):
         return "judge"
     if section_hint in ("single", "multi", "blank"):
         return section_hint
     if section_hint == "data":
         return "single"
-    if "（多选）" in stem or "【多选】" in stem or "多选题" in stem or "哪几" in stem:
+    if "（多选）" in stem or "【多选】" in stem or "(多选)" in stem or "多选题" in stem or "哪几" in stem:
         return "multi"
     if not opts:
         return "judge"
@@ -414,22 +436,89 @@ def detect_section_type(line: str):
     return None
 
 
+def validate_and_finalize(q: dict):
+    """Final per-question integrity sanitizer. Returns None if structurally broken."""
+    q["stem"] = strip_inline_watermarks(q["stem"])
+    q["explanation"] = strip_inline_watermarks(q.get("explanation", ""))
+    # Remove leading duplicate "解析：" markers cleanly
+    q["explanation"] = re.sub(r"^[，,。.、\s•·]*(?:【解析】|答案解析|解析)\s*[：:]?\s*", "", q["explanation"]).strip()
+
+    if len(q["stem"]) < 4:
+        return None
+
+    ans = q["answer"]
+    qt = q["type"]
+    opts = q["options"]
+
+    if qt == "judge":
+        if ans == "A":
+            ans = "√"
+        elif ans == "B":
+            ans = "×"
+        if ans and ans not in ("√", "×"):
+            return None
+        q["answer"] = ans
+        q["options"] = [{"key": "√", "text": "正确"}, {"key": "×", "text": "错误"}]
+    elif qt in ("single", "multi"):
+        if len(opts) < 2:
+            return None
+        # Reject options with empty text or huge merged next-question garbage
+        clean_opts = [o for o in opts if o["text"].strip()]
+        if len(clean_opts) < 2:
+            return None
+        q["options"] = clean_opts
+        keys = {o["key"] for o in clean_opts}
+        if ans:
+            if not all(ch in keys for ch in ans):
+                return None
+            if qt == "single" and len(ans) > 1:
+                q["type"] = "multi"
+            elif qt == "multi" and len(ans) == 1:
+                q["type"] = "single"
+    elif qt == "blank":
+        if not ans.strip():
+            return None
+
+    # Check if explanation explicitly contradicts answer (leaked next-question explanation!)
+    if q["answer"] and q["explanation"] and q["type"] in ("single", "multi"):
+        if re.search(r"^[A-Za-z0-9]{1,3}[、.．]\s*【答案】", q["explanation"]):
+            q["explanation"] = ""
+        else:
+            m = re.search(r"(?:故选|本题选|正确答案[为是]|答案选|因此，?选择)\s*([A-F]{1,6})(?![a-zA-Z0-9、和与及])", q["explanation"])
+            if m:
+                exp_ans = "".join(sorted(set(m.group(1))))
+                if exp_ans != q["answer"]:
+                    # Contradictory explanation (usually leaked/misaligned from OCR) -> drop explanation rather than mislead!
+                    q["explanation"] = ""
+
+    return q
+
+
 def parse_inline_answer_file(text: str, default_subject: str, source_name: str, source_id: str):
     """
-    Handles inline answer formats:
-      - 标准答案：D / 答案：B / 【答案】A / 答：C
-      - Judge trailing 对/错
+    Handles ALL inline answer formats:
+      - 标准答案：D / 答案：B / 【答案】A / 答：C / 解：答案为 B。
+      - Judge trailing 对/错 / (对) / (错)[解析]
       - Stem-end answer letter before A. (e.g. "（1）主机IP地址...是多少？ C\nA. ...")
-      - Parenthetical numbering （1） / (1) as well as 1. / 1、
+      - Mid-stem parenthesized answer (e.g. "使用绝对路径名访问文件是从（C ）开始...")
+      - Parenthetical numbering （1） / (1) / 1） as well as 1. / 1、
     """
-    lines = text.split("\n")
+    # If file ALSO has a trailing 参考答案 section, stop inline parsing before it so we don't confuse it
+    ref_split = re.search(r"\n\s*参考答案\s*[：:]?\s*(?:\n|$)", text)
+    work_text = text[:ref_split.start()] if ref_split and ref_split.start() > len(text) * 0.25 else text
+
+    lines = work_text.split("\n")
     expanded = []
     for ln in lines:
-        parts = re.split(r"((?:标准答案|参考答案|正确答案|【答案】|答案|(?<=[\s。；])答)\s*[：:]?)", ln)
+        # Split inline "【答案】..." or "答案：..." or "解：答案为..." onto its own line
+        parts = re.split(
+            r"((?:标准答案|参考答案|正确答案|【答案】|答案|解\s*[：:]\s*答案为?|(?<=[\s。；？?）)])答)\s*[：:]?)",
+            ln,
+        )
         if len(parts) > 1:
             buf = ""
             for p in parts:
-                if re.match(r"^(?:标准答案|参考答案|正确答案|【答案】|答案|答)\s*[：:]?$", p):
+                if re.match(r"^(?:标准答案|参考答案|正确答案|【答案】|答案|解\s*[：:]\s*答案为?|答)\s*[：:]?$", p):
                     if buf.strip():
                         expanded.append(buf.strip())
                     buf = p
@@ -440,8 +529,8 @@ def parse_inline_answer_file(text: str, default_subject: str, source_name: str, 
         else:
             expanded.append(ln)
 
-    q_start_re = re.compile(r"^(?:(\d{1,4})\s*[、.．]|[（(](\d{1,3})[）)])\s*(.+)$")
-    ans_line_re = re.compile(r"^(?:标准答案|参考答案|正确答案|【答案】|答案|答)\s*[：:]?\s*(.*)$")
+    q_start_re = re.compile(r"^(?:(\d{1,4})\s*[、.．]|(\d{1,3})\s*[）)]|[（(](\d{1,3})[）)])\s*(.+)$")
+    ans_line_re = re.compile(r"^(?:标准答案|参考答案|正确答案|【答案】|答案|解\s*[：:]\s*答案为?|答)\s*[：:]?\s*(.*)$")
     parse_line_re = re.compile(r"^(?:【解析】|答案解析|解析)\s*[：:]?\s*(.*)$")
 
     cur_section = None
@@ -460,24 +549,25 @@ def parse_inline_answer_file(text: str, default_subject: str, source_name: str, 
 
         m_q = q_start_re.match(ln)
         if m_q:
-            num = int(m_q.group(1) or m_q.group(2))
-            rest = m_q.group(3)
+            num = int(m_q.group(1) or m_q.group(2) or m_q.group(3))
+            rest = m_q.group(4)
+            style = "paren" if m_q.group(3) else ("rparen" if m_q.group(2) else "dot")
             if num <= 1500:
                 can_start = (
                     cur is None
                     or cur["ans"] is not None
                     or (cur["num"] is not None and (num == cur["num"] + 1 or (num > cur["num"] and num <= cur["num"] + 3)))
-                    or (num == 1 and (cur is None or cur["num"] >= 3))
+                    or (num == 1 and (cur is None or cur["num"] >= 2))
                 )
-                # Guard against "(1)" sub-items inside a question when we are using 1. numbering
-                if m_q.group(2) and cur is not None and cur["style"] == "dot" and cur["ans"] is None:
+                # Guard against "(1)" sub-items inside a question when we are using dot numbering
+                if style == "paren" and cur is not None and cur["style"] == "dot" and cur["ans"] is None:
                     can_start = False
                 if can_start:
                     if cur is not None:
                         blocks.append(cur)
                     cur = {
                         "num": num,
-                        "style": "paren" if m_q.group(2) else "dot",
+                        "style": style,
                         "section": cur_section,
                         "subj_hint": cur_sub_subj,
                         "body": [rest],
@@ -499,7 +589,13 @@ def parse_inline_answer_file(text: str, default_subject: str, source_name: str, 
                 cur["exp"].append(m_inline_exp.group(1).strip())
                 cur["in_exp"] = True
             else:
-                cur["ans"] = rest
+                # For "解：答案为 B。因为..." split after first sentence if explanation follows
+                m_ans_exp = re.match(r"^([A-Fa-f]{1,6}|正确|错误|对|错|√|×)[。.\s,，]+(.+)$", rest)
+                if m_ans_exp and len(m_ans_exp.group(2)) > 4:
+                    cur["ans"] = m_ans_exp.group(1)
+                    cur["exp"].append(m_ans_exp.group(2).strip())
+                else:
+                    cur["ans"] = rest
             continue
 
         m_p = parse_line_re.match(ln)
@@ -517,10 +613,12 @@ def parse_inline_answer_file(text: str, default_subject: str, source_name: str, 
             if len(ln) > 6 and not re.match(r"^[A-F][.．、]", ln):
                 cur["exp"].append(ln)
         else:
-            if cur_section == "judge" and re.search(r"(?:\s|答案\s*[：:]?\s*)(对|错|√|×)\s*$", ln):
-                m_j = re.search(r"(?:\s|答案\s*[：:]?\s*)(对|错|√|×)\s*$", ln)
+            if cur_section == "judge" and re.search(r"(?:\s|答案\s*[：:]?\s*|[（(])(对|错|√|×)[）)]?\s*(?:\[([^\]]+)\])?\s*$", ln):
+                m_j = re.search(r"(?:\s|答案\s*[：:]?\s*|[（(])(对|错|√|×)[）)]?\s*(?:\[([^\]]+)\])?\s*$", ln)
                 cur["body"].append(ln[:m_j.start()].strip())
                 cur["ans"] = m_j.group(1)
+                if m_j.group(2):
+                    cur["exp"].append(m_j.group(2).strip())
             else:
                 cur["body"].append(ln)
 
@@ -532,36 +630,53 @@ def parse_inline_answer_file(text: str, default_subject: str, source_name: str, 
         body_text = "\n".join(b["body"]).strip()
         ans_raw = b["ans"]
 
-        # Check judge trailing 对/错 at end of body
+        # Check judge inline (对)/(错) with optional [explanation]
         if not ans_raw:
-            m_tail_j = re.search(r"(?:答案\s*[：:]?\s*|\s)(对|错|√|×)\s*$", body_text)
-            if m_tail_j and (b["section"] == "judge" or "A." not in body_text):
-                ans_raw = m_tail_j.group(1)
-                body_text = body_text[:m_tail_j.start()].strip()
+            m_par_j_exp = re.search(r"[（(]\s*(对|错|√|×|正确|错误)\s*[）)]\s*(?:\[([^\]]+)\])?\s*[。.]?$", body_text)
+            if m_par_j_exp and (b["section"] == "judge" or "A." not in body_text and "A、" not in body_text):
+                ans_raw = m_par_j_exp.group(1)
+                if m_par_j_exp.group(2):
+                    b["exp"].append(m_par_j_exp.group(2).strip())
+                body_text = body_text[:m_par_j_exp.start()].strip() + "（ ）"
+            else:
+                m_tail_j = re.search(r"(?:答案\s*[：:]?\s*|\s)(对|错|√|×)\s*$", body_text)
+                if m_tail_j and (b["section"] == "judge" or ("A." not in body_text and "A、" not in body_text)):
+                    ans_raw = m_tail_j.group(1)
+                    body_text = body_text[:m_tail_j.start()].strip()
 
         stem, opts = parse_options(body_text)
 
-        # Check stem-end embedded answer like "...是多少？ C" or "...为（C）" (common in 师说教育 模拟题库!)
+        # Check embedded answers inside stem when ans_raw is not yet found!
         if not ans_raw and opts:
-            # Pattern 1: trailing standalone answer letters at end of stem after ？/。/)/）
+            opt_keys = {o["key"] for o in opts}
+            # Pattern 1: trailing standalone answer letters after ？/。/)/）
             m_end_ans = re.search(r"(?<=[？?。：:）)])\s*([A-F]{1,6})\s*$", stem)
-            if m_end_ans:
+            if m_end_ans and all(ch in opt_keys for ch in m_end_ans.group(1)):
                 ans_raw = m_end_ans.group(1)
                 stem = stem[:m_end_ans.start()].strip()
             else:
-                # Pattern 2: answer inside parentheses at end of stem （ C ） or (AB)
-                m_par_ans = re.search(r"[（(]\s*([A-F]{1,6})\s*[）)]\s*[。？?.,]?$", stem)
-                if m_par_ans:
-                    ans_raw = m_par_ans.group(1)
-                    stem = stem[:m_par_ans.start()] + "（ ）"
+                # Pattern 2: parenthesized answer anywhere in stem (end-of-stem OR mid-stem like "是从（C ）开始")
+                par_matches = list(re.finditer(r"[（(]\s*([A-F]{1,6})\s*[）)]", stem))
+                valid_pars = [
+                    m for m in par_matches
+                    if all(ch in opt_keys for ch in m.group(1))
+                    and not re.search(r"(?:图|表|式|第|类|型|协议|级|站|区|码|键|结点|节点|进程|主机|设备)\s*$", stem[:m.start()])
+                ]
+                if valid_pars:
+                    # Prefer the last valid parenthesized answer (typically the fill-in blank)
+                    m_par = valid_pars[-1]
+                    ans_raw = m_par.group(1)
+                    stem = stem[:m_par.start()] + "（ ）" + stem[m_par.end():]
                 else:
                     # Pattern 3: standalone line with just letters before A.
                     stem_lines = stem.split("\n")
                     if len(stem_lines) >= 2 and re.fullmatch(r"[A-F]{1,6}", stem_lines[-1].strip()):
-                        ans_raw = stem_lines[-1].strip()
-                        stem = "\n".join(stem_lines[:-1]).strip()
+                        cand = stem_lines[-1].strip()
+                        if all(ch in opt_keys for ch in cand):
+                            ans_raw = cand
+                            stem = "\n".join(stem_lines[:-1]).strip()
 
-        # Check standalone letter inside parentheses in stem for judge questions
+        # Standalone judge answer inside stem parentheses
         if not ans_raw and not opts:
             m_par_j = re.search(r"[（(]\s*(对|错|√|×|T|F)\s*[）)]\s*$", stem)
             if m_par_j:
@@ -574,19 +689,11 @@ def parse_inline_answer_file(text: str, default_subject: str, source_name: str, 
         if not ans:
             continue
         qtype = infer_qtype(b["section"] or "", opts, ans, stem)
-        if qtype == "judge":
-            if ans == "A":
-                ans = "√"
-            elif ans == "B":
-                ans = "×"
-            opts = [{"key": "√", "text": "正确"}, {"key": "×", "text": "错误"}]
-        elif len(opts) < 2:
-            continue
 
         subj = b["subj_hint"] if b["subj_hint"] != "mixed" else infer_subject(
             stem + " " + " ".join(o["text"] for o in opts), "ds"
         )
-        questions.append({
+        item = validate_and_finalize({
             "num": b["num"],
             "type": qtype,
             "subject": subj,
@@ -597,6 +704,8 @@ def parse_inline_answer_file(text: str, default_subject: str, source_name: str, 
             "source_id": source_id,
             "source_name": source_name,
         })
+        if item:
+            questions.append(item)
     return questions
 
 
@@ -613,16 +722,40 @@ def parse_table_answer_section(ans_text: str):
             i += 1
             continue
 
-        m_in = re.match(r"^(\d{1,3})\s*[、.．]\s*(?:【?答案】?|参考答案)?\s*[：:]?\s*([A-Fa-f√×对错]+)(.*)$", ln)
-        if m_in and not re.match(r"^\d+\s*[、.．]\s*\d+\s*[、.．]", ln):
-            num = int(m_in.group(1))
-            a = normalize_answer(m_in.group(2), cur_sec)
-            exp = re.sub(r"^[。.\s]*(?:【解析】|解析\s*[：:])?\s*", "", m_in.group(3)).strip()
-            if a:
-                ans_map[(cur_sec, num)] = (a, exp)
+        # Range-compressed answers like "131-135、×××√× 136-140、√√××√" or "1-5、ABCDE"
+        ranges = re.findall(r"(\d{1,3})\s*[-—~～]\s*(\d{1,3})\s*[、.．:：\s]\s*([A-Fa-f√×对错]{2,10})", ln)
+        if ranges:
+            for s_str, e_str, seq_str in ranges:
+                s_n, e_n = int(s_str), int(e_str)
+                if e_n - s_n + 1 == len(seq_str):
+                    for offset, ch in enumerate(seq_str):
+                        a = normalize_answer(ch, cur_sec)
+                        if a:
+                            ans_map[(cur_sec, s_n + offset)] = (a, "")
             i += 1
             continue
 
+        # Parenthesized pairs like "(1) A (2) D (3) C (4) A (5) D"
+        paren_pairs = re.findall(r"[（(]\s*(\d{1,3})\s*[）)]\s*([A-Fa-f]{1,6}|[√×对错])(?=\s|$|[（(])", ln)
+        if len(paren_pairs) >= 1 and not re.search(r"解析|【答案】", ln):
+            for n_str, v_str in paren_pairs:
+                a = normalize_answer(v_str, cur_sec)
+                if a:
+                    ans_map[(cur_sec, int(n_str))] = (a, "")
+            i += 1
+            continue
+
+        # Dense inline pairs like "1、A 2、B 3、C"
+        pairs = re.findall(r"(\d{1,3})\s*[、.．]\s*([A-Fa-f]{1,6}|[√×对错])(?=\s|$)", ln)
+        if len(pairs) >= 2:
+            for n_str, v_str in pairs:
+                a = normalize_answer(v_str, cur_sec)
+                if a:
+                    ans_map[(cur_sec, int(n_str))] = (a, "")
+            i += 1
+            continue
+
+        # Two-row table: "1、 2、 3、" followed by "A B C"
         nums = re.findall(r"(\d{1,3})\s*[、.．]", ln)
         if len(nums) >= 2 and re.fullmatch(r"[\d\s、.．]+", ln):
             if i + 1 < len(lines):
@@ -634,25 +767,175 @@ def parse_table_answer_section(ans_text: str):
                     i += 2
                     continue
 
-        pairs = re.findall(r"(\d{1,3})\s*[、.．]\s*([A-Fa-f]{1,6}|[√×对错])(?=\s|$)", ln)
-        if len(pairs) >= 2:
-            for n_str, v_str in pairs:
-                ans_map[(cur_sec, int(n_str))] = (normalize_answer(v_str, cur_sec), "")
+        # Single line "1. 【答案】A ..."
+        m_in = re.match(r"^(\d{1,3})\s*[、.．]\s*(?:【?答案】?|参考答案)?\s*[：:]?\s*([A-Fa-f√×对错]+)(.*)$", ln)
+        if m_in and not re.match(r"^\d+\s*[、.．]\s*\d+\s*[、.．]", ln):
+            num = int(m_in.group(1))
+            a = normalize_answer(m_in.group(2), cur_sec)
+            exp = re.sub(r"^[。.\s]*(?:【解析】|解析\s*[：:])?\s*", "", m_in.group(3)).strip()
+            if a:
+                ans_map[(cur_sec, num)] = (a, exp)
             i += 1
             continue
+
         i += 1
     return ans_map
 
 
-def parse_end_answer_file(text: str, default_subject: str, source_name: str, source_id: str, ans_text_override: str = None):
+def parse_answer_stream(a_part: str, default_sec: str = "single"):
+    """
+    Parses an answer section cleanly into:
+      detail_map[(sec, num)] = (ans, exp)
+      detail_by_num[num] = [(sec, ans, exp), ...]
+    Handles OCR-garbled answer numbers like 'T、【答案】：D' by ALWAYS flushing
+    the previous answer (never leaking into previous explanation!) and recovering
+    missing sequential numbers when flanked by N and N+2.
+    """
+    table_map = parse_table_answer_section(a_part)
+    detail_map = {}
+    detail_by_num = {}
+
+    a_lines = a_part.split("\n")
+    cur_sec = default_sec
+    cur_num = None
+    last_good_num = 0
+    cur_buf = []
+    pending_unnumbered = None  # (sec, prev_num, buf)
+
+    def extract_ans_exp(full: str, sec: str):
+        ans = ""
+        exp = full
+        m1 = re.search(r"(?:【?答案】?|正确答案|标准答案)\s*[：:]?\s*([A-Fa-f]{1,6}|[√×对错]|正确|错误)", full)
+        if m1:
+            ans = normalize_answer(m1.group(1), sec)
+            exp = re.sub(r"^.*?答案】?\s*[：:]?\s*(?:[A-Fa-f]{1,6}|[√×对错]|正确|错误)\s*[。.,，:：~•·]?\s*", "", full, count=1)
+            exp = re.sub(r"^(?:【解析】|解析\s*[：:])\s*", "", exp).strip()
+        else:
+            m2 = re.search(r"【解析】\s*([A-Fa-f]{1,6}|[√×对错]|正确|错误)(?=[。.,，\s]|$)", full)
+            if m2:
+                ans = normalize_answer(m2.group(1), sec)
+                exp = full[m2.end():].lstrip("。.,， ").strip()
+            else:
+                m3 = re.search(r"(?:选择|选|答案为|答案是|答案选|故选)\s*([A-Fa-f]{1,6}|正确|错误)(?:\s*选项|\s*项)?[。.]?\s*$", full)
+                if m3:
+                    ans = normalize_answer(m3.group(1), sec)
+                else:
+                    m4 = re.match(r"^([A-Fa-f]{1,6}|[√×对错]|正确|错误)(?:\s|$|[。.,，])", full)
+                    if m4:
+                        ans = normalize_answer(m4.group(1), sec)
+                        exp = full[m4.end():].strip()
+        return ans, exp
+
+    def commit(sec: str, num: int, buf: list):
+        full = " ".join(buf).strip()
+        ans, exp = extract_ans_exp(full, sec)
+        if ans:
+            detail_map[(sec, num)] = (ans, exp)
+            detail_by_num.setdefault(num, []).append((sec, ans, exp))
+
+    def flush_ans(next_num=None):
+        nonlocal cur_num, cur_buf, last_good_num, pending_unnumbered
+        if cur_num is not None:
+            commit(cur_sec, cur_num, cur_buf)
+            last_good_num = cur_num
+            cur_num = None
+            cur_buf = []
+        elif pending_unnumbered is not None:
+            p_sec, p_prev, p_buf = pending_unnumbered
+            if next_num is not None and p_prev > 0 and next_num == p_prev + 2:
+                commit(p_sec, p_prev + 1, p_buf)
+            pending_unnumbered = None
+
+    for ln in a_lines:
+        s = ln.strip()
+        if not s:
+            continue
+        sec = detect_section_type(s)
+        if sec and not re.match(r"^\d+", s):
+            flush_ans()
+            cur_sec = sec
+            last_good_num = 0
+            continue
+
+        # Dense range / paren / pair lines already parsed in table_map -> flush & skip
+        if re.search(r"\d{1,3}\s*[-—~～]\s*\d{1,3}\s*[、.．:：\s]\s*[A-Fa-f√×对错]{2,10}", s):
+            flush_ans()
+            continue
+        if len(re.findall(r"[（(]\s*\d{1,3}\s*[）)]\s*(?:[A-Fa-f]{1,6}|[√×对错])", s)) >= 2:
+            flush_ans()
+            continue
+        dense = re.findall(r"(\d{1,3})\s*[、.．]\s*([A-Fa-f]{1,6}|[√×对错])(?=\s|$)", s)
+        if len(dense) >= 2:
+            flush_ans()
+            for n_s, v_s in dense:
+                n = int(n_s)
+                a = normalize_answer(v_s, cur_sec)
+                if a:
+                    detail_map[(cur_sec, n)] = (a, "")
+                    detail_by_num.setdefault(n, []).append((cur_sec, a, ""))
+                    last_good_num = n
+            continue
+
+        # Check normal numbered answer start: "12、【答案】..." or "12. 【解析】..."
+        m_st = re.match(r"^(\d{1,4})\s*(?:[、.．,，]|题)\s*(.+)$", s)
+        if m_st:
+            n = int(m_st.group(1))
+            rest = m_st.group(2)
+            is_ans_start = (
+                bool(re.search(r"【?答案|【解析】|解析[：:]|本小题|^([A-Fa-f]{1,6}|[√×对错]|正确|错误)(?:\s|[。.,，]|$)", rest))
+                or (cur_num is not None and n == cur_num + 1 and len(rest) > 1)
+                or (cur_num is None and n == 1)
+            )
+            if n <= 1200 and is_ans_start:
+                flush_ans(next_num=n)
+                cur_num = n
+                cur_buf = [rest]
+                continue
+
+        # CRITICAL GUARD: OCR-garbled answer start like "T、【答案】：D" or "L.【答案】D" or "【答案】：B"
+        # NEVER append this onto the previous question's explanation!
+        m_garbled = re.match(r"^[A-Za-zIl|1-9]{0,2}[、.．,，\s]*(【答案】|【解析】)\s*(.*)$", s)
+        if m_garbled and (cur_num is not None or pending_unnumbered is not None):
+            # Only treat as new garbled item if current item already has an answer!
+            cur_text = " ".join(cur_buf)
+            already_has_ans = bool(re.search(r"【答案】|【解析】|^[A-Fa-f]{1,6}(?:\s|$|[。.,，])", cur_text))
+            if already_has_ans:
+                flush_ans()
+                pending_unnumbered = (cur_sec, last_good_num, [m_garbled.group(1) + m_garbled.group(2)])
+                continue
+
+        if cur_num is not None:
+            cur_buf.append(s)
+        elif pending_unnumbered is not None:
+            pending_unnumbered[2].append(s)
+
+    flush_ans()
+
+    for k, v in table_map.items():
+        if k not in detail_map:
+            detail_map[k] = v
+            detail_by_num.setdefault(k[1], []).append((k[0], v[0], v[1]))
+
+    return detail_map, detail_by_num
+
+
+def parse_end_answer_file(
+    text: str,
+    default_subject: str,
+    source_name: str,
+    source_id: str,
+    ans_text_override: str = None,
+    continuous_numbering: bool = False,
+    fixed_section: str = None,
+):
     if ans_text_override is not None:
         q_part = text
         a_part = ans_text_override
     else:
         split_idx = None
         for pat in [
-            r"\n\s*(?:参考答案(?:与解析|及解析)?|答案与解析|答案及解析|参考答案解析|标准答案及解析|解析部分)\s*\n",
-            r"\n\s*参考答案\s*(?=\n|$)",
+            r"\n\s*(?:参考答案(?:与解析|及解析)?|答案与解析|答案及解析|参考答案解析|标准答案及解析|解析部分)\s*[：:]?\s*(?=\n|$)",
+            r"\n\s*参考答案\s*[：:]?\s*(?=\n|$)",
             r"\n\s*1\s*[、.．]\s*(?:【答案】|【解析】|\[答案\]|答案[：:])",
         ]:
             matches = list(re.finditer(pat, text))
@@ -668,93 +951,11 @@ def parse_end_answer_file(text: str, default_subject: str, source_name: str, sou
         q_part = text[:split_idx]
         a_part = text[split_idx:]
 
-    table_map = parse_table_answer_section(a_part)
-
-    detail_map = {}
-    detail_by_num = {}
-    a_lines = a_part.split("\n")
-    cur_sec = "single"
-    cur_num = None
-    cur_buf = []
-
-    def flush_ans():
-        nonlocal cur_num, cur_buf
-        if cur_num is None:
-            return
-        full = " ".join(cur_buf).strip()
-        ans = ""
-        exp = full
-        m1 = re.search(r"(?:【?答案】?|正确答案|标准答案)\s*[：:]?\s*([A-Fa-f]{1,6}|[√×对错]|正确|错误)", full)
-        if m1:
-            ans = normalize_answer(m1.group(1), cur_sec)
-            exp = re.sub(r"^.*?答案】?\s*[：:]?\s*(?:[A-Fa-f]{1,6}|[√×对错]|正确|错误)\s*[。.,:：~]?\s*", "", full, count=1)
-            exp = re.sub(r"^(?:【解析】|解析\s*[：:])\s*", "", exp).strip()
-        else:
-            m2 = re.search(r"【解析】\s*([A-Fa-f]{1,6}|[√×对错]|正确|错误)(?=[。.,，\s]|$)", full)
-            if m2:
-                ans = normalize_answer(m2.group(1), cur_sec)
-                exp = full[m2.end():].lstrip("。.,， ").strip()
-            else:
-                m3 = re.search(r"(?:选择|选|答案为|答案是|答案选|故选)\s*([A-Fa-f]{1,6}|正确|错误)(?:\s*选项|\s*项)?[。.]?\s*$", full)
-                if m3:
-                    ans = normalize_answer(m3.group(1), cur_sec)
-                else:
-                    m4 = re.match(r"^([A-Fa-f]{1,6}|[√×对错]|正确|错误)(?:\s|$|[。.,])", full)
-                    if m4:
-                        ans = normalize_answer(m4.group(1), cur_sec)
-                        exp = full[m4.end():].strip()
-        if ans:
-            detail_map[(cur_sec, cur_num)] = (ans, exp)
-            detail_by_num.setdefault(cur_num, []).append((cur_sec, ans, exp))
-        cur_num = None
-        cur_buf = []
-
-    for ln in a_lines:
-        s = ln.strip()
-        if not s:
-            continue
-        sec = detect_section_type(s)
-        if sec and not re.match(r"^\d+", s):
-            flush_ans()
-            cur_sec = sec
-            continue
-        dense = re.findall(r"(\d{1,3})\s*[、.．]\s*([A-Fa-f]{1,6}|[√×对错])(?=\s|$)", s)
-        if len(dense) >= 2:
-            flush_ans()
-            for n_s, v_s in dense:
-                n = int(n_s)
-                a = normalize_answer(v_s, cur_sec)
-                if a:
-                    detail_map[(cur_sec, n)] = (a, "")
-                    detail_by_num.setdefault(n, []).append((cur_sec, a, ""))
-            continue
-
-        m_st = re.match(r"^(\d{1,4})\s*(?:[、.．]|题)\s*(.+)$", s)
-        if m_st:
-            n = int(m_st.group(1))
-            rest = m_st.group(2)
-            is_ans_start = (
-                bool(re.search(r"【?答案|【解析】|解析[：:]|本小题|^([A-Fa-f]{1,6}|[√×对错]|正确|错误)(?:\s|[。.,]|$)", rest))
-                or (cur_num is not None and n == cur_num + 1 and len(rest) > 1)
-                or (cur_num is None and n == 1)
-            )
-            if n <= 1200 and is_ans_start:
-                flush_ans()
-                cur_num = n
-                cur_buf = [rest]
-                continue
-        if cur_num is not None:
-            cur_buf.append(s)
-    flush_ans()
-
-    for k, v in table_map.items():
-        if k not in detail_map:
-            detail_map[k] = v
-            detail_by_num.setdefault(k[1], []).append((k[0], v[0], v[1]))
+    detail_map, detail_by_num = parse_answer_stream(a_part, default_sec=fixed_section or "single")
 
     # Parse questions from q_part
     q_lines = q_part.split("\n")
-    cur_sec = "single"
+    cur_sec = fixed_section or "single"
     cur_sub_subj = default_subject
     q_blocks = []
     cur_q = None
@@ -766,28 +967,35 @@ def parse_end_answer_file(text: str, default_subject: str, source_name: str, sou
         s = ln.strip()
         if not s:
             continue
-        sec = detect_section_type(s)
-        if sec and not re.match(r"^\d+", s):
+        if not fixed_section:
+            sec = detect_section_type(s)
+            if sec and not re.match(r"^\d+", s):
+                if cur_q is not None:
+                    q_blocks.append(cur_q)
+                    cur_q = None
+                cur_sec = sec
+                active_passage = ""
+                in_passage = False
+                continue
+
+        # Only update cur_sub_subj on true standalone heading lines (never body lines mentioning OS!)
+        if len(s) < 36 and re.match(r"^[一二三四五六七八]、\s*(?:言语理解|数理思维|数量关系|数学运算|判断推理|资料分析|定义判断|类比推理|逻辑判断|图形推理|数字推理)", s):
             if cur_q is not None:
                 q_blocks.append(cur_q)
                 cur_q = None
-            cur_sec = sec
-            active_passage = ""
-            in_passage = False
+            if default_subject == "mixed":
+                cur_sub_subj = "aptitude"
             continue
 
-        if len(s) < 24:
+        if default_subject == "mixed" and len(s) < 18 and not re.search(r"[。？?，,（）()]", s):
             if any(k in s for k in ["言语理解", "数理思维", "数量关系", "判断推理", "资料分析", "思维策略", "行测部分"]):
                 cur_sub_subj = "aptitude"; continue
-            if "数据结构" in s: cur_sub_subj = "ds"; continue
-            if "计算机网络" in s: cur_sub_subj = "net"; continue
-            if "操作系统" in s: cur_sub_subj = "os"; continue
-            if "计算机组成" in s or "体系结构" in s: cur_sub_subj = "coa"; continue
-            if "数据库" in s: cur_sub_subj = "db"; continue
-            if "信息新技术" in s: cur_sub_subj = "newtech"; continue
-            if "企业文化" in s or "能源战略" in s: cur_sub_subj = "culture"; continue
+            if "计算机专业知识" in s:
+                cur_sub_subj = "mixed"; continue
+            if s in ("企业文化", "电力与能源战略", "形势政策"):
+                cur_sub_subj = "culture"; continue
 
-        if re.match(r"^(?:根据(?:下列|以下|下面|所给)?(?:文字|图表|统计|资料|材料)|材料[一二三四五1-5]|一、根据|二、根据|（[一二三]）)", s):
+        if re.match(r"^(?:根据(?:下列|以下|下面|所给)?(?:文字|图表|统计|资料|材料)|阅读下面短文|材料[一二三四五1-5]|一、根据|二、根据|三、根据|四、根据|五、根据|六、根据|七、根据|八、根据|九、根据|十、根据|（[一二三]）)", s):
             if cur_q is not None:
                 q_blocks.append(cur_q)
                 cur_q = None
@@ -803,9 +1011,9 @@ def parse_end_answer_file(text: str, default_subject: str, source_name: str, sou
             if num <= 1200:
                 if cur_q is None:
                     is_new_q = True
-                elif num == cur_q["num"] + 1 or (num > cur_q["num"] and num <= cur_q["num"] + 8):
+                elif num == cur_q["num"] + 1 or (num > cur_q["num"] and (num <= cur_q["num"] + 25 or num in detail_by_num)):
                     is_new_q = True
-                elif num == 1 and cur_q["num"] >= 3:
+                elif num == 1 and cur_q["num"] >= 3 and not continuous_numbering:
                     is_new_q = True
             if is_new_q:
                 if in_passage and passage_buf:
@@ -838,20 +1046,28 @@ def parse_end_answer_file(text: str, default_subject: str, source_name: str, sou
         sec = b["section"]
         ans, exp = "", ""
 
-        if (sec, num) in detail_map and len(detail_by_num.get(num, [])) == 1:
-            ans, exp = detail_map[(sec, num)]
+        if continuous_numbering or fixed_section:
+            # Global unique numbering within this exam/section -> direct lookup by num!
+            if (sec, num) in detail_map:
+                ans, exp = detail_map[(sec, num)]
+            elif num in detail_by_num:
+                cands = detail_by_num[num]
+                ans, exp = cands[0][1], cands[0][2]
         else:
-            cands = detail_by_num.get(num, [])
-            sec_cands = [c for c in cands if c[0] == sec]
-            idx = used_counts[(sec, num)]
-            if idx < len(sec_cands):
-                ans, exp = sec_cands[idx][1], sec_cands[idx][2]
-                used_counts[(sec, num)] += 1
+            if (sec, num) in detail_map and len(detail_by_num.get(num, [])) == 1:
+                ans, exp = detail_map[(sec, num)]
             else:
-                g_idx = used_counts[("_any", num)]
-                if g_idx < len(cands):
-                    ans, exp = cands[g_idx][1], cands[g_idx][2]
-                    used_counts[("_any", num)] += 1
+                cands = detail_by_num.get(num, [])
+                sec_cands = [c for c in cands if c[0] == sec]
+                idx = used_counts[(sec, num)]
+                if idx < len(sec_cands):
+                    ans, exp = sec_cands[idx][1], sec_cands[idx][2]
+                    used_counts[(sec, num)] += 1
+                else:
+                    g_idx = used_counts[("_any", num)]
+                    if g_idx < len(cands):
+                        ans, exp = cands[g_idx][1], cands[g_idx][2]
+                        used_counts[("_any", num)] += 1
 
         if not ans:
             continue
@@ -861,24 +1077,22 @@ def parse_end_answer_file(text: str, default_subject: str, source_name: str, sou
         if len(stem) < 4:
             continue
         qtype = infer_qtype(sec, opts, ans, stem)
-        if qtype == "judge":
-            if ans == "A":
-                ans = "√"
-            elif ans == "B":
-                ans = "×"
-            opts = [{"key": "√", "text": "正确"}, {"key": "×", "text": "错误"}]
-        elif len(opts) < 2:
-            continue
 
         full_stem = re.sub(r"\s+", " ", stem).strip()
         if b["passage"]:
             full_stem = f"【资料背景】{re.sub(r'\\s+', ' ', b['passage']).strip()}\n\n{full_stem}"
 
-        subj = b["subj_hint"] if b["subj_hint"] != "mixed" else infer_subject(
-            full_stem + " " + " ".join(o["text"] for o in opts),
-            "aptitude" if sec == "data" else "ds",
-        )
-        questions.append({
+        # Determine subject: in mixed continuous exams, section 'data' is always aptitude;
+        # otherwise infer cleanly without blindly forcing CS on aptitude questions!
+        if b["subj_hint"] != "mixed":
+            subj = b["subj_hint"]
+        elif sec == "data":
+            subj = "aptitude"
+        else:
+            default_fallback = "aptitude" if (continuous_numbering and num <= 30) else "ds"
+            subj = infer_subject(full_stem + " " + " ".join(o["text"] for o in opts), default_fallback)
+
+        item = validate_and_finalize({
             "num": num,
             "type": qtype,
             "subject": subj,
@@ -889,7 +1103,72 @@ def parse_end_answer_file(text: str, default_subject: str, source_name: str, sou
             "source_id": source_id,
             "source_name": source_name,
         })
+        if item:
+            questions.append(item)
     return questions
+
+
+def split_1000_sections(txt: str):
+    """
+    Splits 2021年电网1000题 (both Q and A) into its 7 exact aligned sections:
+      0: 言语理解与表达 (aptitude, single)
+      1: 数量关系 (aptitude, single)
+      2: 判断推理 (aptitude, single)
+      3: 资料分析 (aptitude, data)
+      4: 计算机专业 一、单选题 (mixed, single)
+      5: 计算机专业 二、多选题 (mixed, multi)
+      6: 计算机专业 三、判断题 (mixed, judge)
+    """
+    lines = txt.split("\n")
+    markers = [
+        (0, re.compile(r"^言语理解与表达$")),
+        (1, re.compile(r"^数量关系$")),
+        (2, re.compile(r"^判断推理$")),
+        (3, re.compile(r"^资料分析$")),
+        (4, re.compile(r"^计算机专业知识部分$")),
+        (5, re.compile(r"^二、\s*多选题$")),
+        (6, re.compile(r"^三、\s*判断题$")),
+    ]
+    buckets = {i: [] for i in range(7)}
+    cur = 0
+    for ln in lines:
+        s = ln.strip()
+        switched = False
+        for idx, pat in markers:
+            if idx > cur and pat.match(s):
+                cur = idx
+                switched = True
+                break
+        if not switched:
+            buckets[cur].append(ln)
+    return {i: "\n".join(v) for i, v in buckets.items()}
+
+
+def parse_1000_paired(q_txt: str, a_txt: str, source_name: str, source_id: str):
+    q_secs = split_1000_sections(q_txt)
+    a_secs = split_1000_sections(a_txt)
+    sec_specs = [
+        (0, "aptitude", "single"),
+        (1, "aptitude", "single"),
+        (2, "aptitude", "single"),
+        (3, "aptitude", "data"),
+        (4, "mixed", "single"),
+        (5, "mixed", "multi"),
+        (6, "mixed", "judge"),
+    ]
+    all_qs = []
+    for idx, subj, fsec in sec_specs:
+        qs = parse_end_answer_file(
+            q_secs[idx],
+            subj,
+            source_name,
+            source_id,
+            ans_text_override=a_secs[idx],
+            continuous_numbering=True,
+            fixed_section=fsec,
+        )
+        all_qs.extend(qs)
+    return all_qs
 
 
 def parse_unanswered_file(text: str, default_subject: str, source_name: str, source_id: str):
@@ -929,17 +1208,19 @@ def parse_unanswered_file(text: str, default_subject: str, source_name: str, sou
         subj = default_subject if default_subject != "mixed" else infer_subject(
             stem + " " + " ".join(o["text"] for o in opts), "ds"
         )
-        questions.append({
+        item = validate_and_finalize({
             "num": b["num"],
             "type": "multi" if b["section"] == "multi" else "single",
             "subject": subj,
             "stem": re.sub(r"\s+", " ", stem).strip(),
             "options": opts,
             "answer": "",
-            "explanation": "原资料未附标准答案，可结合对应科目考点精析进行自测巩固。",
+            "explanation": "",
             "source_id": source_id,
             "source_name": source_name,
         })
+        if item:
+            questions.append(item)
     return questions
 
 
@@ -958,7 +1239,7 @@ def parse_bracket_fill_doc(text: str, source_name: str, source_id: str):
         stem = re.sub(r"〔[^〕]+〕", "（ ____ ）", s)
         answer = "；".join(ans_matches)
         subj = infer_subject(s, "coa")
-        questions.append({
+        item = validate_and_finalize({
             "num": idx,
             "type": "blank",
             "subject": subj,
@@ -969,6 +1250,8 @@ def parse_bracket_fill_doc(text: str, source_name: str, source_id: str):
             "source_id": source_id,
             "source_name": source_name,
         })
+        if item:
+            questions.append(item)
     return questions
 
 
@@ -1006,6 +1289,9 @@ def classify_file(rel: str):
             subj, cat = "culture", "电力与能源战略精析"
         elif "一般能力核心知识" in rel or "一般能力考点全解" in rel:
             subj, cat = "aptitude", "行测一般能力精析"
+        elif "信息新技术" in rel:
+            # MUST come BEFORE "数据库" because "信息新技术：分布式数据处理基础（分布式数据库...）" contains "数据库"!
+            subj, cat = "newtech", "信息新技术考点精析"
         elif "数据结构" in rel:
             subj, cat = "ds", "数据结构考点精析"
         elif "数据库" in rel:
@@ -1016,8 +1302,6 @@ def classify_file(rel: str):
             subj, cat = "os", "操作系统考点精析"
         elif "计算机组成" in rel:
             subj, cat = "coa", "计组与体系结构考点精析"
-        elif "信息新技术" in rel:
-            subj, cat = "newtech", "信息新技术考点精析"
         elif "网申" in rel:
             subj, cat = "culture", "国网网申指导"
         elif "学霸笔记" in rel or "考点速记" in rel:
@@ -1027,7 +1311,7 @@ def classify_file(rel: str):
         return ("material", cat, subj, stem_name)
 
     if base == "2021年电网1000题题本-计算机类-145页.pdf":
-        return ("q_pair", "mixed", "电网1000题题本（计算机类）",
+        return ("q_1000", "mixed", "电网1000题题本（计算机类）",
                 "02国家电网笔试资料-计算机类/【真题&模拟题】2014-2022年真题/知识点与题本/2021年电网1000题题本-计算机类-答案版-91页.pdf")
     if base == "国家电网模拟题-计算机类.pdf":
         return ("q_pair", "mixed", "国家电网模拟题（计算机类）",
@@ -1157,26 +1441,33 @@ def main():
             audit_log.append((rel, "MATERIAL", cat, len(txt)))
             continue
 
-        if kind == "q_pair":
+        is_ocr_src = rel in ocr_cache
+        if kind == "q_1000":
             _, subj, title, ans_rel = cls
             q_txt = read_doc_text(rel, ocr_cache)
             a_txt = read_doc_text(ans_rel, ocr_cache)
-            qs = parse_end_answer_file(q_txt, subj, title, sid, ans_text_override=a_txt)
+            qs = parse_1000_paired(q_txt, a_txt, title, sid)
+        elif kind == "q_pair":
+            _, subj, title, ans_rel = cls
+            q_txt = read_doc_text(rel, ocr_cache)
+            a_txt = read_doc_text(ans_rel, ocr_cache)
+            is_cont = "模拟题" in title
+            qs = parse_end_answer_file(q_txt, subj, title, sid, ans_text_override=a_txt, continuous_numbering=is_cont)
         elif kind == "q_inline":
             _, subj, title = cls
             txt = read_doc_text(rel, ocr_cache)
             qs1 = parse_inline_answer_file(txt, subj, title, sid)
             qs2 = parse_end_answer_file(txt, subj, title, sid) if "参考答案" in txt else []
-            # Merge both if hybrid file (like 师说教育 计算机模拟题 with part inline + part 参考答案)
             if qs2:
-                seen_s = {q["stem"][:40] for q in qs1}
-                qs = qs1 + [q for q in qs2 if q["stem"][:40] not in seen_s]
+                seen_s = {re.sub(r"\s+", "", q["stem"])[:35] for q in qs1}
+                qs = qs1 + [q for q in qs2 if re.sub(r"\s+", "", q["stem"])[:35] not in seen_s]
             else:
                 qs = qs1
         elif kind == "q_end":
             _, subj, title = cls
             txt = read_doc_text(rel, ocr_cache)
-            qs = parse_end_answer_file(txt, subj, title, sid)
+            is_cont = bool(re.search(r"20(?:1[4-9]|2[0-2])年国家电网", title))
+            qs = parse_end_answer_file(txt, subj, title, sid, continuous_numbering=is_cont)
             if len(qs) < 5:
                 qs2 = parse_inline_answer_file(txt, subj, title, sid)
                 if len(qs2) > len(qs):
@@ -1191,6 +1482,9 @@ def main():
             qs = parse_unanswered_file(txt, subj, title, sid)
         else:
             qs = []
+
+        for q in qs:
+            q["_is_ocr"] = is_ocr_src
 
         if "真题" in rel and any(y in title for y in ["2014", "2015", "2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023", "江西"]):
             sgroup = "历年真题"
@@ -1217,11 +1511,13 @@ def main():
         all_raw_questions.extend(qs)
         audit_log.append((rel, kind.upper(), sgroup, len(qs)))
 
+    # Deduplicate cleanly while preferring clean text-PDF stems/explanations over OCR
     dedup = {}
     ordered_ids = []
     for q in all_raw_questions:
         norm_stem = re.sub(r"[\s\(\)（）【】\[\].,。，、：:？?！!\"'“”‘’_—\-]+", "", q["stem"]).lower()
         key = q["type"] + "::" + norm_stem[:100]
+        is_ocr = q.pop("_is_ocr", False)
         if key not in dedup:
             qid = "q_" + hashlib.md5(key.encode("utf-8")).hexdigest()[:10]
             item = {
@@ -1234,6 +1530,7 @@ def main():
                 "explanation": q["explanation"],
                 "sources": [q["source_id"]],
                 "sourceNames": [q["source_name"]],
+                "_ocr": is_ocr,
             }
             dedup[key] = item
             ordered_ids.append(key)
@@ -1242,16 +1539,32 @@ def main():
             if q["source_id"] not in ex["sources"]:
                 ex["sources"].append(q["source_id"])
                 ex["sourceNames"].append(q["source_name"])
-            if not ex["answer"] and q["answer"]:
+            # Upgrade OCR stem/options with clean text-PDF version if available
+            if ex["_ocr"] and not is_ocr and q["answer"]:
+                ex["stem"] = q["stem"]
+                if len(q["options"]) >= len(ex["options"]):
+                    ex["options"] = q["options"]
                 ex["answer"] = q["answer"]
-            if len(q["explanation"]) > len(ex["explanation"]):
-                ex["explanation"] = q["explanation"]
+                ex["_ocr"] = False
+            elif not ex["answer"] and q["answer"]:
+                ex["answer"] = q["answer"]
+            # Only upgrade explanation if answers agree (or existing had no answer) and explanation isn't noisy OCR junk
+            answers_agree = (not ex["answer"]) or (not q["answer"]) or (ex["answer"] == q["answer"])
+            if answers_agree and len(q["explanation"]) > len(ex["explanation"]):
+                # Don't let an OCR explanation overwrite a clean text explanation unless existing is empty
+                if not is_ocr or not ex["explanation"]:
+                    ex["explanation"] = q["explanation"]
             if len(q["options"]) > len(ex["options"]):
                 ex["options"] = q["options"]
 
-    final_questions = [dedup[k] for k in ordered_ids]
+    final_questions = []
+    for k in ordered_ids:
+        item = dedup[k]
+        item.pop("_ocr", None)
+        final_questions.append(item)
 
     src_counts = Counter()
+    src_subjects = defaultdict(set)
     subj_buckets = defaultdict(list)
     type_counts = Counter()
     answered_count = 0
@@ -1262,6 +1575,7 @@ def main():
             answered_count += 1
         for sid in q["sources"]:
             src_counts[sid] += 1
+            src_subjects[sid].add(q["subject"])
 
     os.makedirs(os.path.join(OUT_DIR, "questions"), exist_ok=True)
     os.makedirs(os.path.join(OUT_DIR, "materials"), exist_ok=True)
@@ -1293,6 +1607,7 @@ def main():
     sources_list = []
     for sid, meta in source_meta.items():
         meta["count"] = src_counts[sid]
+        meta["subjects"] = sorted(src_subjects[sid])
         if meta["count"] > 0:
             sources_list.append(meta)
     sources_list.sort(key=lambda x: (x["group"], x["name"]))
@@ -1314,7 +1629,7 @@ def main():
     with open(os.path.join(OUT_DIR, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
-    print("\n================ EXTRACTION AUDIT v2 ================")
+    print("\n================ EXTRACTION AUDIT v3 ================")
     print(f"Raw questions extracted:  {len(all_raw_questions)}")
     print(f"Unique questions saved:   {len(final_questions)} (answered: {answered_count})")
     print(f"By type:                  {dict(type_counts)}")

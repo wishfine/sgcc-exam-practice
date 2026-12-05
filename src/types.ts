@@ -80,6 +80,7 @@ export interface SourceMeta {
   relPath: string;
   rawCount: number;
   count: number;
+  subjects?: SubjectId[];
 }
 
 export interface MaterialMeta {
@@ -119,6 +120,8 @@ export interface PracticeRecord {
   subject: SubjectId;
   userAnswer: string;
   isCorrect: boolean;
+  /** True when the original source lacked a standard answer key (excluded from accuracy denominator) */
+  ungraded?: boolean;
   answeredAt: number;
 }
 
@@ -144,12 +147,16 @@ export interface ExamSessionState {
   submitted: boolean;
   submittedAt?: number;
   score?: number;
+  /** Question IDs already imported into wrongBook for this submission (prevents double-counting) */
+  importedWrongIds?: string[];
 }
 
 export interface UserState {
   records: Record<string, PracticeRecord>;
   wrongBook: Record<string, WrongItem>;
   bookmarks: Record<string, { questionId: string; subject: SubjectId; addedAt: number; snapshot?: Question }>;
+  /** Personal study notes for ANY question (correct, wrong, recited, or bookmarked) */
+  notes: Record<string, string>;
   readMaterials: string[];
   starredMaterials: string[];
   examSessions: Record<string, ExamSessionState>;

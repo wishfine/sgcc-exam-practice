@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Clock,
   Play,
@@ -28,7 +28,10 @@ import { QuestionCard } from './QuestionCard';
 
 interface PredictionExamsViewProps {
   userState: UserState;
-  onUpdateSession: (examId: string, session: ExamSessionState) => void;
+  onUpdateSession: (
+    examId: string,
+    session: ExamSessionState | ((prev: ExamSessionState | undefined) => ExamSessionState | undefined)
+  ) => void;
   onImportWrongsToBook: (questions: Question[], answers: Record<string, string>) => number;
   onToggleBookmark: (q: Question) => void;
   onUpdateNote: (qid: string, note: string) => void;
@@ -85,29 +88,55 @@ export function PredictionExamsView({
     ? userState.examSessions[activeExam.id] ?? null
     : null;
 
-  // Live 1-second CBT countdown timer while actively taking an unsubmitted exam
+  const activeExamRef = useRef<PredictionExam | null>(activeExam);
+  activeExamRef.current = activeExam;
+  const sessionRef = useRef<ExamSessionState | null>(session);
+  sessionRef.current = session;
+
+  // Live 1-second CBT countdown timer — keyed ONLY on examId / submitted / paused so
+  // clicking answers or flagging NEVER resets or freezes the 1-second interval!
+  const isRunning = Boolean(activeExam && session && !session.submitted && !paused);
   useEffect(() => {
-    if (!activeExam || !session || session.submitted || paused) return;
+    if (!isRunning || !activeExamId) return;
     const id = window.setInterval(() => {
-      const nextRem = Math.max(0, session.remainingSeconds - 1);
+      const curExam = activeExamRef.current;
+      const curSess = sessionRef.current;
+      if (!curExam || !curSess || curSess.submitted) return;
+      const nextRem = Math.max(0, curSess.remainingSeconds - 1);
       if (nextRem === 0) {
-        const grade = gradePredictionExam(activeExam, session.answers);
-        onUpdateSession(activeExam.id, {
-          ...session,
-          remainingSeconds: 0,
-          submitted: true,
-          submittedAt: Date.now(),
-          score: grade.totalScore,
-        });
+        // Auto-submit with full parity: grade + auto-import answered wrong questions!
+        const grade = gradePredictionExam(curExam, curSess.answers);
+        const already = new Set(curSess.importedWrongIds ?? []);
+        const answeredWrongs = curExam.questions.filter(
+          (q) =>
+            Boolean(curSess.answers[q.id]) &&
+            grade.wrongQuestionIds.includes(q.id) &&
+            !already.has(q.id)
+        );
+        if (answeredWrongs.length > 0) {
+          onImportWrongsToBook(answeredWrongs, curSess.answers);
+        }
+        const importedIds = Array.from(new Set([...already, ...answeredWrongs.map((q) => q.id)]));
+        onUpdateSession(curExam.id, (prev) =>
+          prev
+            ? {
+                ...prev,
+                remainingSeconds: 0,
+                submitted: true,
+                submittedAt: Date.now(),
+                score: grade.totalScore,
+                importedWrongIds: importedIds,
+              }
+            : prev
+        );
       } else {
-        onUpdateSession(activeExam.id, {
-          ...session,
-          remainingSeconds: nextRem,
-        });
+        onUpdateSession(curExam.id, (prev) =>
+          prev && !prev.submitted ? { ...prev, remainingSeconds: nextRem } : prev
+        );
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [activeExam, session, paused, onUpdateSession]);
+  }, [isRunning, activeExamId, onUpdateSession, onImportWrongsToBook]);
 
   const startOrResumeExam = (exam: PredictionExam, forceReset = false) => {
     const existing = userState.examSessions[exam.id];
@@ -333,10 +362,28 @@ export function PredictionExamsView({
       ? activeExam.questions.filter((q) => report.wrongQuestionIds.includes(q.id))
       : activeExam.questions;
 
+    const alreadyImported = new Set(session.importedWrongIds ?? []);
+    const remainingWrongs = activeExam.questions.filter(
+      (q) => report.wrongQuestionIds.includes(q.id) && !alreadyImported.has(q.id)
+    );
+
     const handleImportAllWrong = () => {
-      const wrongQs = activeExam.questions.filter((q) => report.wrongQuestionIds.includes(q.id));
-      const added = onImportWrongsToBook(wrongQs, session.answers);
-      setImportedBanner(`已将本卷 ${added} 道错题全部同步至错题本！`);
+      if (remainingWrongs.length === 0) {
+        setImportedBanner('本卷所有错题/未答题均已同步至错题本，无需重复导入。');
+        return;
+      }
+      const added = onImportWrongsToBook(remainingWrongs, session.answers);
+      onUpdateSession(activeExam.id, (prev) =>
+        prev
+          ? {
+              ...prev,
+              importedWrongIds: Array.from(
+                new Set([...(prev.importedWrongIds ?? []), ...remainingWrongs.map((q) => q.id)])
+              ),
+            }
+          : prev
+      );
+      setImportedBanner(`已将本卷剩余 ${added} 道错题/未答题同步至错题本！`);
     };
 
     return (
@@ -353,10 +400,15 @@ export function PredictionExamsView({
           <div className="flex items-center gap-2">
             <button
               onClick={handleImportAllWrong}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition cursor-pointer"
+              disabled={remainingWrongs.length === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
             >
               <BookMarked className="w-3.5 h-3.5" />
-              一键将 {report.wrongCount} 道错题加入错题本
+              {remainingWrongs.length === 0
+                ? '本卷错题已全部入本'
+                : alreadyImported.size > 0
+                  ? `将其余 ${remainingWrongs.length} 道未答题加入错题本`
+                  : `一键将 ${remainingWrongs.length} 道错题加入错题本`}
             </button>
             <button
               onClick={() => startOrResumeExam(activeExam, true)}
@@ -503,6 +555,7 @@ export function PredictionExamsView({
               userAnswer={session.answers[q.id] ?? ''}
               isBookmarked={Boolean(userState.bookmarks[q.id])}
               wrongItem={userState.wrongBook[q.id]}
+              note={userState.notes[q.id] ?? userState.wrongBook[q.id]?.note ?? ''}
               onToggleBookmark={() => onToggleBookmark(q)}
               onUpdateNote={(note) => onUpdateNote(q.id, note)}
             />
@@ -526,38 +579,51 @@ export function PredictionExamsView({
   const answeredCount = Object.values(session.answers).filter(Boolean).length;
 
   const handleSelectExamAnswer = (ans: string) => {
-    onUpdateSession(activeExam.id, {
-      ...session,
-      answers: {
-        ...session.answers,
-        [curQ.id]: ans,
-      },
-    });
+    onUpdateSession(activeExam.id, (prev) =>
+      prev
+        ? {
+            ...prev,
+            answers: {
+              ...prev.answers,
+              [curQ.id]: ans,
+            },
+          }
+        : prev
+    );
   };
 
   const handleToggleFlag = () => {
-    const exists = session.flagged.includes(curQ.id);
-    onUpdateSession(activeExam.id, {
-      ...session,
-      flagged: exists ? session.flagged.filter((id) => id !== curQ.id) : [...session.flagged, curQ.id],
+    onUpdateSession(activeExam.id, (prev) => {
+      if (!prev) return prev;
+      const exists = prev.flagged.includes(curQ.id);
+      return {
+        ...prev,
+        flagged: exists ? prev.flagged.filter((id) => id !== curQ.id) : [...prev.flagged, curQ.id],
+      };
     });
   };
 
   const handleSubmitExam = () => {
     const grade = gradePredictionExam(activeExam, session.answers);
-    // Automatically add all wrong/unanswered questions? Let user click one-click import OR auto-add answered wrongs!
+    const already = new Set(session.importedWrongIds ?? []);
     const answeredWrongs = activeExam.questions.filter(
-      (q) => Boolean(session.answers[q.id]) && grade.wrongQuestionIds.includes(q.id)
+      (q) => Boolean(session.answers[q.id]) && grade.wrongQuestionIds.includes(q.id) && !already.has(q.id)
     );
     if (answeredWrongs.length > 0) {
       onImportWrongsToBook(answeredWrongs, session.answers);
     }
-    onUpdateSession(activeExam.id, {
-      ...session,
-      submitted: true,
-      submittedAt: Date.now(),
-      score: grade.totalScore,
-    });
+    const importedIds = Array.from(new Set([...already, ...answeredWrongs.map((q) => q.id)]));
+    onUpdateSession(activeExam.id, (prev) =>
+      prev
+        ? {
+            ...prev,
+            submitted: true,
+            submittedAt: Date.now(),
+            score: grade.totalScore,
+            importedWrongIds: importedIds,
+          }
+        : prev
+    );
     setConfirmSubmitOpen(false);
   };
 
@@ -568,8 +634,8 @@ export function PredictionExamsView({
 
   return (
     <div className="space-y-4">
-      {/* Sticky CBT Header */}
-      <div className="card-surface rounded-2xl p-3.5 sm:p-4 sticky top-2 z-20 shadow-xs space-y-3">
+      {/* Sticky CBT Header — offset below main sticky navbar so it never slides underneath */}
+      <div className="card-surface rounded-2xl p-3.5 sm:p-4 sticky top-14 sm:top-16 z-20 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <button
@@ -652,6 +718,7 @@ export function PredictionExamsView({
             onToggleBookmark={() => onToggleBookmark(curQ)}
             onPrev={() => setCurrentIdx((i) => Math.max(0, i - 1))}
             onNext={() => setCurrentIdx((i) => Math.min(activeExam.questions.length - 1, i + 1))}
+            enableKeyboard={!confirmSubmitOpen}
           />
 
           <div className="card-surface rounded-2xl px-4 py-3 flex items-center justify-between">
@@ -678,12 +745,12 @@ export function PredictionExamsView({
         </div>
 
         {/* Right Full 165-Question CBT Answer Sheet */}
-        <div className="lg:col-span-4 card-surface rounded-2xl p-4 space-y-3 lg:sticky lg:top-36">
+        <div className="lg:col-span-4 card-surface rounded-2xl p-4 space-y-3 lg:sticky lg:top-48">
           <div className="flex items-center justify-between text-xs font-bold text-main">
             <span>全卷答题卡（165题）</span>
             <span className="font-mono text-mute">未答 {165 - answeredCount}</span>
           </div>
-          <div className="max-h-[460px] overflow-y-auto space-y-3 pr-1">
+          <div className="max-h-[440px] overflow-y-auto space-y-3 pr-1">
             {SECTION_TABS.map((sec) => {
               const secQs = activeExam.questions.filter((q) => q.section === sec.key);
               return (
@@ -697,15 +764,15 @@ export function PredictionExamsView({
                       const done = Boolean(session.answers[q.id]);
                       const flagged = session.flagged.includes(q.id);
                       const isCur = idx === currentIdx;
-                      let cls = 'subtle-surface text-sub';
-                      if (flagged) cls = 'bg-amber-500/25 text-amber-800 dark:text-amber-300 border-amber-500/50';
+                      let cls = 'subtle-surface text-sub border-transparent';
+                      if (flagged) cls = 'bg-amber-400/35 text-amber-900 dark:text-amber-200 border-amber-500/70 font-semibold';
                       else if (done) cls = 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/40';
                       if (isCur) cls += ' ring-2 ring-emerald-500 font-bold';
                       return (
                         <button
                           key={q.id}
                           onClick={() => setCurrentIdx(idx)}
-                          className={`h-7 rounded text-[11px] font-mono border border-transparent transition cursor-pointer ${cls}`}
+                          className={`h-7 rounded text-[11px] font-mono border transition cursor-pointer ${cls}`}
                         >
                           {q.num}
                         </button>
@@ -715,6 +782,17 @@ export function PredictionExamsView({
                 </div>
               );
             })}
+          </div>
+          <div className="flex items-center gap-3 text-[11px] text-mute pt-2 border-t border-line">
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500/35" /> 已答
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-xs bg-amber-400/50 border border-amber-500/70" /> 已标记
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-xs subtle-surface border border-line" /> 未答
+            </span>
           </div>
         </div>
       </div>
@@ -793,6 +871,7 @@ function ReviewPaginator({
           userAnswer={session.answers[q.id] ?? ''}
           isBookmarked={Boolean(userState.bookmarks[q.id])}
           wrongItem={userState.wrongBook[q.id]}
+          note={userState.notes[q.id] ?? userState.wrongBook[q.id]?.note ?? ''}
           onToggleBookmark={() => onToggleBookmark(q)}
           onUpdateNote={(note) => onUpdateNote(q.id, note)}
         />

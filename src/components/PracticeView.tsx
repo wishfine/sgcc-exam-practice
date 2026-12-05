@@ -65,14 +65,23 @@ export function PracticeView({
   const [currentIndex, setCurrentIndex] = useState(0);
   // Session-local answers so user can re-attempt a question even if previously answered
   const [sessionAnswers, setSessionAnswers] = useState<Record<string, string>>({});
+  // Pin questions interacted with under active status filters (e.g. 'unanswered'/'wrong'/'bookmarked')
+  // so answering or mastering a question NEVER causes it to vanish before reading the explanation!
+  const [pinnedIds, setPinnedIds] = useState<Record<string, true>>({});
 
   // Sync preset updates from Dashboard navigation
   useEffect(() => {
     setSubject(initialSubject);
     setSourceId(initialSourceId);
     setReciteMode(initialRecite);
+    setPinnedIds({});
     setCurrentIndex(0);
   }, [initialSubject, initialSourceId, initialRecite]);
+
+  // Reset pinned items whenever user changes filter criteria
+  useEffect(() => {
+    setPinnedIds({});
+  }, [subject, sourceId, qType, statusFilter, keyword]);
 
   // Load questions for chosen subject (or all shards)
   useEffect(() => {
@@ -110,12 +119,15 @@ export function PracticeView({
     let list = pool.filter((q) => {
       if (sourceId !== 'all' && !q.sources.includes(sourceId)) return false;
       if (qType !== 'all' && q.type !== qType) return false;
-      if (statusFilter === 'unanswered' && userState.records[q.id]) return false;
-      if (statusFilter === 'wrong') {
-        const w = userState.wrongBook[q.id];
-        if (!w || w.mastered) return false;
+      const isPinned = Boolean(pinnedIds[q.id]);
+      if (!isPinned) {
+        if (statusFilter === 'unanswered' && userState.records[q.id]) return false;
+        if (statusFilter === 'wrong') {
+          const w = userState.wrongBook[q.id];
+          if (!w || w.mastered) return false;
+        }
+        if (statusFilter === 'bookmarked' && !userState.bookmarks[q.id]) return false;
       }
-      if (statusFilter === 'bookmarked' && !userState.bookmarks[q.id]) return false;
       if (kw) {
         const hay = `${q.stem} ${q.options.map((o) => o.text).join(' ')} ${q.explanation}`.toLowerCase();
         if (!hay.includes(kw)) return false;
@@ -135,7 +147,7 @@ export function PracticeView({
       list = copy;
     }
     return list;
-  }, [pool, sourceId, qType, statusFilter, keyword, shuffled, shuffleSeed, userState.records, userState.wrongBook, userState.bookmarks]);
+  }, [pool, sourceId, qType, statusFilter, keyword, shuffled, shuffleSeed, pinnedIds, userState.records, userState.wrongBook, userState.bookmarks]);
 
   // Keep currentIndex within bounds when filters narrow list
   useEffect(() => {
@@ -150,8 +162,15 @@ export function PracticeView({
     ? sessionAnswers[currentQuestion.id] ?? userState.records[currentQuestion.id]?.userAnswer ?? ''
     : '';
 
+  const pinCurrent = (qid: string) => {
+    if (statusFilter !== 'all') {
+      setPinnedIds((prev) => (prev[qid] ? prev : { ...prev, [qid]: true }));
+    }
+  };
+
   const handleSelectAnswer = (ans: string) => {
     if (!currentQuestion) return;
+    pinCurrent(currentQuestion.id);
     setSessionAnswers((prev) => ({ ...prev, [currentQuestion.id]: ans }));
     onAnswer(currentQuestion, ans);
   };
@@ -298,9 +317,15 @@ export function PracticeView({
                   const val = e.target.value;
                   setSourceId(val);
                   if (val !== 'all' && subject !== 'all') {
-                    // Automatically expand to 'all' subjects if chosen source spans multiple subjects (e.g. 真题/1000题)
+                    // Always switch to 'all' if the chosen source does not belong to the currently selected subject
+                    // (or spans multiple subjects) so selecting ANY source in the dropdown never yields 0 questions!
                     const chosen = manifest.sources.find((x) => x.id === val);
-                    if (chosen && (chosen.group === '历年真题' || chosen.group === '电网1000题' || chosen.group === '综合模拟题库')) {
+                    if (
+                      chosen &&
+                      (!chosen.subjects ||
+                        !chosen.subjects.includes(subject) ||
+                        chosen.subjects.length > 1)
+                    ) {
                       setSubject('all');
                     }
                   }
@@ -410,10 +435,17 @@ export function PracticeView({
               userAnswer={activeUserAnswer}
               isBookmarked={Boolean(userState.bookmarks[currentQuestion.id])}
               wrongItem={userState.wrongBook[currentQuestion.id]}
+              note={userState.notes[currentQuestion.id] ?? userState.wrongBook[currentQuestion.id]?.note ?? ''}
               onSelectAnswer={handleSelectAnswer}
-              onToggleBookmark={() => onToggleBookmark(currentQuestion)}
+              onToggleBookmark={() => {
+                pinCurrent(currentQuestion.id);
+                onToggleBookmark(currentQuestion);
+              }}
               onManualAddWrong={() => onManualAddWrong(currentQuestion)}
-              onMarkMastered={() => onMarkMastered(currentQuestion.id)}
+              onMarkMastered={() => {
+                pinCurrent(currentQuestion.id);
+                onMarkMastered(currentQuestion.id);
+              }}
               onUpdateNote={(note) => onUpdateNote(currentQuestion.id, note)}
               onNext={handleNext}
               onPrev={handlePrev}
