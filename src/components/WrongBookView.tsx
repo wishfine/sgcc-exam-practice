@@ -74,38 +74,68 @@ export function WrongBookView({
     };
   }, []);
 
-  const activeWrongs = useMemo(
-    () => Object.values(userState.wrongBook).filter((w) => !w.mastered),
-    [userState.wrongBook]
-  );
-  const masteredWrongs = useMemo(
-    () => Object.values(userState.wrongBook).filter((w) => w.mastered),
-    [userState.wrongBook]
-  );
-  const bookmarkList = useMemo(
-    () => Object.values(userState.bookmarks),
-    [userState.bookmarks]
+  const activeResolved = useMemo(
+    () =>
+      Object.values(userState.wrongBook)
+        .filter((w) => !w.mastered)
+        .sort((a, b) =>
+          sortBy === 'count'
+            ? b.wrongCount - a.wrongCount || b.lastWrongAt - a.lastWrongAt
+            : b.lastWrongAt - a.lastWrongAt
+        )
+        .map((w) => ({
+          question: questionMap.get(w.questionId) ?? w.snapshot ?? null,
+          wrong: w,
+        }))
+        .filter((x): x is { question: Question; wrong: NonNullable<typeof x.wrong> } => x.question !== null),
+    [userState.wrongBook, sortBy, questionMap]
   );
 
-  const tabTotalCount = useMemo(() => {
-    if (subTab === 'active') return activeWrongs.length;
-    if (subTab === 'mastered') return masteredWrongs.length;
-    return bookmarkList.length;
-  }, [subTab, activeWrongs.length, masteredWrongs.length, bookmarkList.length]);
+  const masteredResolved = useMemo(
+    () =>
+      Object.values(userState.wrongBook)
+        .filter((w) => w.mastered)
+        .sort((a, b) =>
+          sortBy === 'count'
+            ? b.wrongCount - a.wrongCount || b.lastWrongAt - a.lastWrongAt
+            : b.lastWrongAt - a.lastWrongAt
+        )
+        .map((w) => ({
+          question: questionMap.get(w.questionId) ?? w.snapshot ?? null,
+          wrong: w,
+        }))
+        .filter((x): x is { question: Question; wrong: NonNullable<typeof x.wrong> } => x.question !== null),
+    [userState.wrongBook, sortBy, questionMap]
+  );
+
+  const bookmarkResolved = useMemo(
+    () =>
+      Object.values(userState.bookmarks)
+        .sort((a, b) => b.addedAt - a.addedAt)
+        .map((b) => ({
+          question: questionMap.get(b.questionId) ?? b.snapshot ?? null,
+          wrong: userState.wrongBook[b.questionId],
+        }))
+        .filter((x): x is { question: Question; wrong: typeof x.wrong } => x.question !== null),
+    [userState.bookmarks, questionMap, userState.wrongBook]
+  );
+
+  const currentTabList = useMemo(() => {
+    if (subTab === 'active') return activeResolved;
+    if (subTab === 'mastered') return masteredResolved;
+    return bookmarkResolved;
+  }, [subTab, activeResolved, masteredResolved, bookmarkResolved]);
+
+  const tabTotalCount = currentTabList.length;
 
   const tabSubjectCounts = useMemo(() => {
     const counts: Partial<Record<SubjectId, number>> = {};
-    const list =
-      subTab === 'bookmarks'
-        ? bookmarkList
-        : subTab === 'active'
-          ? activeWrongs
-          : masteredWrongs;
-    for (const item of list) {
-      counts[item.subject] = (counts[item.subject] ?? 0) + 1;
+    for (const item of currentTabList) {
+      const subj = item.question.subject;
+      counts[subj] = (counts[subj] ?? 0) + 1;
     }
     return counts;
-  }, [subTab, activeWrongs, masteredWrongs, bookmarkList]);
+  }, [currentTabList]);
 
   const tabLabel =
     subTab === 'active'
@@ -114,30 +144,13 @@ export function WrongBookView({
         ? '已斩题'
         : '收藏题目';
 
-  const resolvedItems = useMemo(() => {
-    if (subTab === 'bookmarks') {
-      return bookmarkList
-        .filter((b) => subject === 'all' || b.subject === subject)
-        .sort((a, b) => b.addedAt - a.addedAt)
-        .map((b) => ({
-          question: questionMap.get(b.questionId) ?? b.snapshot ?? null,
-          wrong: userState.wrongBook[b.questionId],
-        }))
-        .filter((x): x is { question: Question; wrong: typeof x.wrong } => x.question !== null);
-    }
-
-    const base = subTab === 'active' ? activeWrongs : masteredWrongs;
-    return base
-      .filter((w) => subject === 'all' || w.subject === subject)
-      .sort((a, b) =>
-        sortBy === 'count' ? b.wrongCount - a.wrongCount || b.lastWrongAt - a.lastWrongAt : b.lastWrongAt - a.lastWrongAt
-      )
-      .map((w) => ({
-        question: questionMap.get(w.questionId) ?? w.snapshot ?? null,
-        wrong: w,
-      }))
-      .filter((x): x is { question: Question; wrong: NonNullable<typeof x.wrong> } => x.question !== null);
-  }, [subTab, subject, sortBy, activeWrongs, masteredWrongs, bookmarkList, questionMap, userState.wrongBook]);
+  const resolvedItems = useMemo(
+    () =>
+      subject === 'all'
+        ? currentTabList
+        : currentTabList.filter((item) => item.question.subject === subject),
+    [currentTabList, subject]
+  );
 
   const startDrill = () => {
     if (resolvedItems.length === 0) return;
@@ -248,7 +261,7 @@ export function WrongBookView({
                 subTab === 'active' ? 'bg-rose-600 text-white' : 'text-sub hover:text-main'
               }`}
             >
-              待消灭错题 ({activeWrongs.length})
+              待消灭错题 ({activeResolved.length})
             </button>
             <button
               onClick={() => setSubTab('mastered')}
@@ -256,7 +269,7 @@ export function WrongBookView({
                 subTab === 'mastered' ? 'bg-emerald-600 text-white' : 'text-sub hover:text-main'
               }`}
             >
-              已斩题 ({masteredWrongs.length})
+              已斩题 ({masteredResolved.length})
             </button>
             <button
               onClick={() => setSubTab('bookmarks')}
@@ -264,7 +277,7 @@ export function WrongBookView({
                 subTab === 'bookmarks' ? 'bg-amber-600 text-white' : 'text-sub hover:text-main'
               }`}
             >
-              我的收藏 ({bookmarkList.length})
+              我的收藏 ({bookmarkResolved.length})
             </button>
           </div>
 

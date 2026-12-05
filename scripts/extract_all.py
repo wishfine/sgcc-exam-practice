@@ -199,8 +199,10 @@ PUA_TRANS = str.maketrans(PUA_SYMBOL_MAP)
 
 
 def normalize_pua_symbols(text: str) -> str:
-    if not text or not re.search(r"[\uf000-\uf8ff]", text):
+    if not text or not re.search(r"[\ue000-\uf8ff\ufffd]", text):
         return text
+    # Map Word/WPS Private Use Area separator glyphs (e.g. \ue003 between options)
+    text = text.replace("\ue003", " ")
     # Multi-glyph Symbol/MathType sequences first
     text = text.replace("\uf077\uf076", "⋈")  # Relational algebra natural join
     text = re.sub(r"[\uf0ec-\uf0ef]+(?:\s*[\uf0ec-\uf0ef]+)*", "{", text)
@@ -209,8 +211,8 @@ def normalize_pua_symbols(text: str) -> str:
     text = re.sub(r"\uf0fa\s*\uf0f9|\uf0f9\s*\uf0fa", "⌉", text)
     text = re.sub(r"\uf0ea\s*\uf0e9|\uf0e9\s*\uf0ea", "⌈", text)
     text = text.translate(PUA_TRANS)
-    # Strip any remaining unmapped PUA codepoints cleanly
-    text = re.sub(r"[\uf000-\uf8ff]", "", text)
+    # Strip any remaining unmapped PUA / replacement codepoints cleanly
+    text = re.sub(r"[\ue000-\uf8ff\ufffd]", "", text)
     return text
 
 
@@ -263,23 +265,32 @@ WATERMARK_PATTERNS = [
     r"cnto[pn][456]00",
     r"470709898|1165617788|170709909|1165617799",
     r"宕士定則|容吉安旺",
-    # 2021 电网1000题 & 学霸笔记 footer & diagonal OCR watermark fragments (non-greedy so adjacent options survive!)
-    r"(?:[免兔鬼兌兜免費]\s*(?:[qQ9a]{1,2}\s*群\s*)?[兔兜化]?\s*[費费资货贷贵]资?料|[費费资贷贵]资料)(?:\s*[免兔鬼兌兜免費]?\s*[兔兜化]?\s*[費费资货贷贵]资?料)*",
-    r"(?:第[一1•·全\-]?[考条]?[试区I]?\s*)?(?:w{1,3}[.,，]?\s*)?(?:d[iy][ry]?i[kh][aeg]?[o0na][sc]?[ht]?[is1f]{0,3}|giyikgoshs|diyikanshi|diyikaashi|diyihas书i|yikaos\w*|agsh3|ika0y|betuCn|1041-Cn|aaedisjhaosti)(?:\s*[.,，]?\s*(?:c[ni]|en|Ln|ci|BK))?[;；]?(?:\s*最[全企个合])?",
-    r"第[一1]考试网[^\n]{0,40}?(?=A\.|B\.|C\.|D\.|$)",
+    # 2021 电网1000题 & 学霸笔记 & 考点速记手册 footer & diagonal OCR watermark fragments (non-greedy so adjacent options survive!)
+    r"(?:[免兔鬼兌兜免費]\s*(?:[qQ9a]{1,2}\s*群\s*)?[兔兜化]?\s*[費费资货贷贵]资?料|[費费资贷贵]资料|资贷料)(?:\s*[免兔鬼兌兜免費]?\s*[兔兜化]?\s*[費费资货贷贵]资?料)*",
+    r"(?:第[一1•·全\-]?[考条]?[试区I]?\s*)?(?:[wsg]{1,3}[.,，]?\s*)?(?:d[iyj][ryv]?i[kh][aeg]?[o0na][sc]?[ht]?[is1f5]{0,3}|giyikgoshs|diyikanshi|diyikaashi|diyihas书i|yikaos\w*|yika0sh\w*|[A-Za-z0-9]{0,5}(?:kaoshi|kapshi|ka0shi|aoshi|oshi|2shi|Bshi)|agsh3|gti|gsti|书i|ika0y|betuCn|1041-Cn|aaedisjhaosti)(?:\s*[.,，]?\s*(?:c[nim]|en|Ln|ci|BK))?[;；]?(?:\s*(?:最[全企个合令]|跟介|次注|敢全|鼓全公考事啡|鼓全公着集业發LU\s*UW|豉全公着集业發LU\s*UW))?",
+    r"sww\.di\.(?:[A-Za-z0-9.]+)?",
+    r"(?:含)?第[一1•·\-]{1,2}考试[网区]?\.?(?:\s*(?:wn\s*)?(?:鼓仓\s*)?(?:送炒系)?)?",
+    r"室--考试区|第-考煮處|第[-•·]考试网",
+    r"第一i\s*wsw\.dh\s*[A-Za-z0-9.]*\s*(?:最令\s*)?(?:次注)?",
+    r"(?:了名试k\s*)?wgw\.[A-Za-z0-9.]+\s*[鼓豉]全公着集业發LU\s*UW",
+    r"鼓仓会考事啡|豉全公着集业發LU\s*UW|鼓全公考事啡|設企\s*報[，,]?\s*天注公",
+    r"(?<![A-Za-z0-9])(?:hi|shi)\s*\.cn\b",
+    r"动作限系全識家澱瘦杀技巧么|理酸乔技巧|泰旁遍归杀技巧",
+    r"第\^正酸」wn\s*hi\.cn|，wn\s*线\s*Les",
     r"第[-•·]?考试\s*[kK]?\s*(?:na|wa)\s*(?:鼓仓|敏食)?",
     r"折试[^\n]{0,20}?diyikaoshi[^\n]{0,20}",
     r"[，,。.;；“”]*\s*(?:最[全企个合]?|被个|旅代|政企|設合|全盆该|小将|敏食|乾个)?[公全会金分影小][考卷当艺港营将类盆个享]?[事非其甚黑山永播罪基]?[业系食北帐]?[资發产经路鹽][料科中]下?[载报致我杀秋說楼鞍]?[，,。.;；“”]*",
     r"[，,。.;；“”]*\s*(?:最[全企个合]?|～)?[公全会金分影小][考卷当艺港营将类盆][事非其甚黑山][业]?[资發产]料[门，,。.;；]*",
-    r"[，,。.;；“”]*\s*(?:海产料下载|事业资料下载|公考事业资料|公考罪业资料下载|公潔專业资\d*|永业食和刚|分营业业资料下我?|podl资料下载|w资料下鞍|敏食公考事帐鹽中载|惠业發料下報|经靠业资料下载|考事业發料下報|果你资料下载|算资料下载|少杀技巧|杀技上|还维汤作业资料子现[。.]?\s*资症分众站|LeyilGus|這秒余改問|界杀技巧第一-考试网)[，,。.;；“”]*",
+    r"[，,。.;；“”]*\s*(?:海产料下载|事业资料下载|公考事业资料|公考罪业资料下载|公潔專业资\d*|永业食和刚|分营业业资料下我?|podl资料下载|w资料下鞍|敏食公考事帐鹽中载|惠业發料下報|经靠业资料下载|考事业發料下報|果你资料下载|算资料下载|少杀技巧|杀技上|还维汤作业资料子现[。.]?\s*资症分众站|LeyilGus|這秒余改問|界杀技巧第一-考试网|站送提》说|这书就|注秒茶烫|道秒茶技合|道秒不找的|关许9468号1eg|跟个\s*報|e設个\s*報|救造Cw\s*ni8|Reyg\s*lai8|1cs:7niA|Ley\s*ai8)[，,。.;；“”]*",
     r"kaosHCh-?叔全会老|第[-•·]考试\b",
-    r"[，,。.;；“”]*\s*(?:[关英次火]?[注法非汁]\s*[&]?\s*)?(?:(?:公众|会众|公们)[号多步乡时台行出”\"]?\s*)?(?:(?:[tLl1I][ecosa]?y?|Les\s*t|Ley\s*|tes\s*|tos\s*|c)[i1l][ln]?a[i1][s85a]?|Leyilnis|Ley\s*Puis|eyilai\d*|te\s*1ni8|1C1ni8|tesiini区?|Ley465i8|Jsiain|cy2a08|tos\s*iai8)(?:\s*[送这這道造达遠]?[秒抄動多]?[杀余系汆不]?[技校投][巧卫上防工吗門的口]?[，,。.;；9]?)?",
+    r"[，,。.;；“”]*\s*(?:[关英次火]?[注法非汁]\s*[&]?\s*)?(?:(?:公众|会众|公们)[号多步乡时台行出分片吵等了”\"]?\s*)?(?:(?:[tLl1I][ecosa]?y?|Les\s*t|Ley\s*|tes\s*|tos\s*|c)[i1l][ln]?a[i1][s85a]?|Leyilnis|Ley\s*Puis|eyilai\d*|te\s*1ni8|1C1ni8|103ni8|xlni8|yilni8|tesiini区?|tesia问|Ley465i8|Jsiain|cy2a08|tos\s*iai8|(?<![A-Za-z0-9])ai8(?![A-Za-z0-9]))(?:\s*[送这這道造达遠]?[秒抄動多]?[杀余系汆不]?[技校投][巧卫上防工吗門的口]?[，,。.;；9]?)?",
     r"[，,。.;；“”]*\s*(?:[送这這道造达遠][秒抄動多][杀余系汆不]?[技校投][巧卫上防工吗門的口]?|这和系技防|送秒杀技巧|付杀技口[！!]?|这种余提出|示技的)[，,。.;；9]?",
-    r"[，,。.;；“”]*\s*(?:[关英次火]?[注法非汁]\s*)?(?:公众[多步乡时台行出”\"]|公众\s*10s|会众多|公们步|众号\s*\S{0,12})",
+    r"[，,。.;；“”]*\s*(?:[关英次火]?[注法非汁]\s*)?(?:公众[多步乡时台行出分片吵等了”\"]|公众\s*10s|会众多|公们步|众号\s*\S{0,12})",
     r"[，,。.;；“”]*\s*关注\s*公众号\s*(?:[a-zA-Z0-9_]{3,16})?",
     r"[>＞]?[小企合若][将公装]?[置理]?[业事业]{1,2}资料\s*$",
     r"企公置理业资料.*",
     r"合公装事业资料.*",
+    r"(?<=\s)准考证号(?=\s)",
 ]
 WM_RE = re.compile("|".join(WATERMARK_PATTERNS), re.IGNORECASE)
 PAGE_NUM_RE = re.compile(r"^\s*(?:-\s*\d+\s*-|第\s*\d+\s*页(?:\s*共\s*\d+\s*页)?|\d{1,3})\s*$")
@@ -310,6 +321,8 @@ def strip_inline_watermarks(s: str) -> str:
     s = re.sub(r"\s*(?:免费交流|免费资料|费资料|qq群|q9群|QQ群)\s*\d*\s*", " ", s, flags=re.IGNORECASE)
     s = re.sub(r"\s*(?:業器betuCn該什|最个人穷志|的\^非悉处理|第\^兵頭|年\s*$|ano\s*1\s*$)", " ", s)
     s = re.sub(r"\s*[鬼兔兌兜]\s*$", "", s)
+    # Strip isolated OCR exam-paper binding seal margin chars (" 密 ", " 封 ", " 线 ", " 装 ", " 订 ")
+    s = re.sub(r"(?:^|\s)[密封线装订](?=\s|$|[（(])", " ", s)
     return re.sub(r"\s+", " ", s).strip()
 
 
@@ -387,71 +400,78 @@ SUBJECT_KEYWORDS = {
         "充换电", "分布式电源", "配电网", "无功补偿", "电能替代", "以电代煤", "以电代油", "两个确立",
         "中国式现代化", "高质量发展", "人民电业为人民", "顶梁柱", "顶得住", "三型两网", "具有中国特色国际领先",
         "国家电网有限公司", "电力体制", "电网规划", "供给侧改革", "国有企业", "改革开放", "党史", "马克思",
+        "压缩空气储能", "超导储能", "抽水蓄能", "隔离开关", "断路器", "电力特种光缆", "柔性交流输电",
     ],
     "ds": [
-        "二叉树", "三叉树", "哈夫曼", "赫夫曼", "链表", "栈", "队列", "哈希", "散列表", "时间复杂度", "空间复杂度",
+        "二叉树", "三叉树", "哈夫曼", "赫夫曼", "链表", "栈", "循环队列", "链队列", "双端队列", "优先队列",
+        "哈希", "散列表", "时间复杂度", "空间复杂度",
         "排序", "快速排序", "归并排序", "堆排序", "冒泡排序", "插入排序", "希尔排序", "拓扑排序", "最短路径",
         "Dijkstra", "最小生成树", "Prim", "Kruskal", "邻接矩阵", "邻接表", "广度优先", "深度优先", "BFS", "DFS",
-        "线性表", "顺序表", "循环链表", "循环队列", "广义表", "B树", "B 树", "B-树", "B+树", "平衡二叉树", "AVL",
+        "线性表", "顺序表", "循环链表", "广义表", "B树", "B 树", "B-树", "B+树", "平衡二叉树", "AVL",
         "红黑树", "二叉排序树", "折半查找", "二分查找", "KMP", "稀疏矩阵", "森林", "叶子结点", "叶结点", "叶节点",
-        "中序遍历", "先序遍历", "后序遍历", "层次遍历", "线索二叉树", "出栈", "入栈", "连通图", "AOE", "AOV",
+        "中序遍历", "先序遍历", "后序遍历", "层次遍历", "线索二叉树", "出栈", "入栈", "入队", "出队", "连通图", "AOE", "AOV",
         "带权路径", "树的度", "逻辑结构", "存储结构", "数据结构", "关键路径", "最小堆", "最大堆", "完全二叉树",
         "满二叉树", "数组", "字符串", "子串", "空串", "模式匹配", "BF算法",
     ],
     "net": [
         "计算机网络", "TCP", "UDP", "IP", "HTTP", "HTTPS", "DNS", "DHCP", "ARP", "RARP", "ICMP", "IGMP", "OSPF",
         "RIP", "BGP", "FTP", "SMTP", "POP3", "IMAP", "SNMP", "SSH", "Telnet", "VLAN", "NAT", "PAT", "CIDR",
-        "子网掩码", "路由", "交换机", "网桥", "集线器", "中继器", "网卡", "物理层", "数据链路层", "网络层",
+        "子网掩码", "路由", "交换机", "网桥", "集线器", "HUB", "中继器", "网卡", "物理层", "数据链路层", "网络层",
         "传输层", "应用层", "会话层", "表示层", "OSI", "CSMA/CD", "CSMA/CA", "滑动窗口", "拥塞控制",
         "流量控制", "三次握手", "四次挥手", "端口号", "MAC地址", "以太网", "局域网", "广域网", "防火墙",
         "网络安全", "网络钓鱼", "数字证书", "邮件服务器", "信息认证", "网络出口", "网络系统", "加密", "公钥",
         "私钥", "数字签名", "RSA", "AES", "DES", "VPN", "IPv4", "IPv6", "后退N帧", "GBN", "选择重传",
-        "曼彻斯特", "香农", "奈奎斯特", "信道容量", "报文", "分组交换", "电路交换", "无线局域网", "802.11",
-        "netstat", "tracert", "ping", "MIME", "子网", "光纤", "双绞线", "因特网", "互联网", "协议",
+        "曼彻斯特", "香农", "奈奎斯特", "信道容量", "报文", "分组交换", "电路交换", "无线局域网", "802.11", "802.3",
+        "netstat", "tracert", "ping", "MIME", "子网", "光纤", "双绞线", "同轴电缆", "因特网", "互联网", "Internet", "协议",
         "报文段", "网关", "代理服务器", "IP地址", "域名", "URL", "WWW", "HTML",
+        "1000Base", "100Base", "10Base", "传输介质", "模拟信号", "数字信号", "模拟数据", "基带传输", "频带传输",
+        "多路复用", "ADSL", "环型拓扑", "星型拓扑", "总线型拓扑", "拓扑结构", "主动攻击", "被动攻击", "流量分析",
+        "浏览器", "载波", "采样频率", "端到端", "无线网络",
     ],
     "os": [
         "进程", "线程", "死锁", "临界区", "临界资源", "信号量", "PV操作", "管程", "调度算法", "先来先服务",
         "短作业优先", "时间片轮转", "最高响应比", "多级反馈队列", "银行家算法", "虚拟存储", "虚拟内存",
         "分页", "分段", "段页式", "页面置换", "LRU", "FIFO", "OPT", "缺页", "抖动", "快表", "TLB", "页表",
-        "可变式分区", "分区分配", "空白区", "存储管理", "内存管理", "多道程序", "文件系统", "索引节点", "inode",
-        "磁盘调度", "电梯算法", "SCAN", "FCFS", "SSTF", "SPOOLing", "假脱机", "设备管理", "缓冲", "通道",
-        "系统调用", "原语", "PCB", "进程控制块", "作业", "批处理", "分时", "实时操作系统", "并发", "互斥",
+        "可变式分区", "分区分配", "空白区", "存储管理", "内存管理", "多道程序", "文件系统", "文件控制块", "FCB",
+        "索引节点", "inode", "磁盘调度", "电梯算法", "SCAN", "FCFS", "SSTF", "SPOOLing", "假脱机", "设备管理",
+        "缓冲", "缓冲池", "对换区", "通道", "系统调用", "原语", "PCB", "进程控制块", "JCB", "作业控制块",
+        "就绪队列", "阻塞队列", "作业", "批处理", "分时", "实时操作系统", "并发", "互斥", "低级调度", "中级调度", "高级调度",
         "同步", "内存碎片", "首次适应", "最佳适应", "操作系统", "Linux", "UNIX", "Windows", "目录文件",
-        "特权指令", "用户态", "核心态", "内核态", "中断处理",
+        "特权指令", "用户态", "核心态", "内核态", "管态", "目态", "管道", "中断处理",
     ],
     "coa": [
-        "CPU", "Cache", "高速缓存", "主存", "主存容量", "存储容量", "辅存", "ROM", "RAM", "SRAM", "DRAM",
+        "CPU", "Cache", "高速缓存", "主存", "主存容量", "存储容量", "分级存储", "存储体系", "辅存", "ROM", "RAM", "SRAM", "DRAM",
         "EPROM", "闪存", "补码", "原码", "反码", "移码", "8421", "BCD码", "浮点数", "IEEE754", "定点数",
         "溢出", "ALU", "运算器", "控制器", "微程序", "微指令", "硬布线", "组合逻辑", "指令系统", "寻址方式",
-        "直接寻址", "间接寻址", "相对寻址", "变址寻址", "RISC", "CISC", "流水线", "吞吐率", "加速比", "总线",
+        "直接寻址", "间接寻址", "相对寻址", "变址寻址", "RISC", "CISC", "流水线", "取指令", "吞吐率", "加速比", "总线",
         "串行总线", "并行总线", "系统总线", "地址线", "数据线", "控制线", "按字节编址", "PCI", "DMA",
         "程序查询", "时钟周期", "机器周期", "指令周期", "主频", "CPI", "MIPS", "MFLOPS", "字长", "机器字长",
         "存储字长", "全相联", "直接映射", "组相联", "写回法", "写直达", "海明码", "奇偶校验", "CRC",
         "交叉存储器", "中断向量", "寄存器", "程序计数器", "PC", "IR", "MAR", "MDR", "PSW", "冯·诺依曼",
         "多核", "双核", "GPU", "磁盘驱动器", "寻道时间", "扇区", "打印机", "二进制", "十六进制", "八进制",
         "机器语言", "汇编语言", "编译程序", "解释程序", "源程序", "声卡", "显卡", "硬盘", "内存", "外存",
-        "ASCII", "汉字内码", "字节", "字形码",
+        "ASCII", "汉字内码", "字节", "字形码", "I/O设备",
     ],
     "db": [
-        "数据库", "数据库系统", "关系数据库", "关系模型", "DBMS", "SQL", "DDL", "DML", "DCL", "SELECT", "INSERT",
+        "数据库", "数据库系统", "数据仓库", "关系数据库", "关系模型", "层次模型", "网状模型", "DBMS", "SQL", "DDL", "DML", "DCL", "SELECT", "INSERT",
         "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "GRANT", "REVOKE", "COMMIT", "ROLLBACK", "WHERE",
-        "GROUP BY", "HAVING", "JOIN", "关系模式", "关系代数", "自然连接", "等值连接", "笛卡尔积", "投影",
+        "GROUP BY", "HAVING", "JOIN", "NOT NULL", "UNIQUE", "PRIMARY KEY", "FOREIGN KEY",
+        "关系模式", "关系代数", "自然连接", "等值连接", "笛卡尔积", "投影",
         "范式", "1NF", "2NF", "3NF", "BCNF", "函数依赖", "传递依赖", "候选码", "主码", "外码", "主键", "外键",
         "完整性约束", "实体完整性", "参照完整性", "用户定义完整性", "三级模式", "外模式", "内模式", "概念模式",
         "概念结构设计", "子模式", "数据字典", "视图", "索引", "触发器", "存储过程", "事务", "ACID", "原子性",
         "一致性", "隔离性", "持久性", "并发控制", "封锁", "封锁协议", "两段锁", "2PL", "排他锁", "共享锁",
-        "脏读", "不可重复读", "幻读", "丢失修改", "系统故障", "介质故障", "事务故障", "日志文件", "检查点",
+        "脏读", "不可重复读", "幻读", "丢失修改", "系统故障", "介质故障", "事务故障", "日志文件", "日志备份", "检查点",
         "E-R图", "ER图", "实体型", "实体集", "查询语句", "选择查询", "二维表", "数据独立性", "数据冗余",
-        "数据模型", "元组", "属性", "Access", "FoxPro", "增量备份", "完全备份",
+        "数据模型", "元组", "属性", "Access", "FoxPro", "SQL Server", "MySQL", "Oracle", "增量备份", "完全备份",
     ],
     "newtech": [
         "云计算", "虚拟化", "IaaS", "PaaS", "SaaS", "大数据", "Hadoop", "HDFS", "MapReduce", "Spark",
         "Hive", "HBase", "NoSQL", "物联网", "IoT", "RFID", "射频", "有源标签", "条形码", "传感器", "ZigBee",
-        "MQTT", "边缘计算", "5G", "泛在网", "感知中国", "人工智能", "机器学习", "深度学习", "神经网络", "CNN",
+        "MQTT", "边缘计算", "5G", "网络切片", "泛在网", "感知中国", "人工智能", "机器学习", "深度学习", "神经网络", "CNN",
         "RNN", "Transformer", "大模型", "自然语言处理", "聚类", "支持向量机", "SVM", "决策树", "区块链",
-        "共识机制", "分布式文件系统", "分布式数据库", "CAP", "微服务", "Docker", "Kubernetes", "数据挖掘",
-        "数据预处理", "软件工程", "软件生命周期", "瀑布模型", "敏捷开发", "面向对象", "UML", "黑盒测试",
+        "共识机制", "分布式文件系统", "分布式数据库", "CAP", "微服务", "Docker", "Kubernetes", "数据挖掘", "KDD",
+        "数据预处理", "虚拟现实", "空间信息可视化", "新型数据中心", "软件工程", "软件生命周期", "瀑布模型", "敏捷开发", "面向对象", "UML", "黑盒测试",
         "白盒测试", "确认测试", "配置管理", "内聚", "耦合", "CMMI", "数字孪生", "车联网", "泛在电力物联网",
         "生物识别", "指纹识别", "信息安全", "病毒", "木马", "蠕虫",
     ],
@@ -460,15 +480,15 @@ SUBJECT_KEYWORDS = {
 # Unambiguous domain anchors used to catch CS cross-subject misclassifications even in single-subject files
 STRONG_CS_ANCHORS = {
     "db": [
-        "数据库", "数据库系统", "关系数据库", "关系模型", "DBMS", "SQL", "DDL", "DML", "DCL", "概念模式", "外模式",
+        "数据库", "数据库系统", "数据仓库", "关系数据库", "关系模型", "层次模型", "网状模型", "DBMS", "SQL", "DDL", "DML", "DCL", "概念模式", "外模式",
         "内模式", "三级模式", "子模式", "关系模式", "关系代数", "范式", "1NF", "2NF", "3NF", "BCNF", "函数依赖",
         "传递依赖", "数据独立性", "候选码", "主码", "外码", "参照完整性", "实体完整性", "完整性约束", "概念结构设计",
-        "E-R图", "ER图", "两段锁", "脏读", "不可重复读", "幻读", "事务日志", "自然连接", "笛卡尔积",
-        "查询语句", "选择查询", "实体型", "实体集",
+        "E-R图", "ER图", "两段锁", "脏读", "不可重复读", "幻读", "事务日志", "日志备份", "自然连接", "笛卡尔积",
+        "查询语句", "选择查询", "实体型", "实体集", "NOT NULL", "UNIQUE", "SQL Server", "MySQL", "Oracle",
     ],
     "coa": [
-        "串行总线", "并行总线", "系统总线", "地址总线", "数据总线", "控制总线", "主存容量", "存储容量", "Cache",
-        "高速缓存", "补码", "原码", "反码", "移码", "8421", "BCD码", "IEEE754", "浮点数", "流水线", "微程序",
+        "串行总线", "并行总线", "系统总线", "地址总线", "数据总线", "控制总线", "主存容量", "存储容量", "分级存储", "存储体系", "Cache",
+        "高速缓存", "补码", "原码", "反码", "移码", "8421", "BCD码", "IEEE754", "浮点数", "流水线", "取指令", "微程序",
         "微指令", "硬布线", "指令周期", "机器周期", "时钟周期", "寻址方式", "直接映射", "组相联", "全相联",
         "写回法", "写直达", "海明码", "奇偶校验", "DMA", "RISC", "CISC", "ALU", "程序计数器", "MAR", "MDR",
         "冯·诺依曼", "机器字长", "存储字长", "交叉存储器", "SRAM", "DRAM", "EPROM", "按字节编址",
@@ -478,19 +498,22 @@ STRONG_CS_ANCHORS = {
         "计算机网络", "TCP", "UDP", "IP地址", "子网掩码", "CIDR", "OSPF", "RIP", "BGP", "ARP", "ICMP", "DNS",
         "DHCP", "HTTP", "HTTPS", "SMTP", "FTP", "POP3", "SNMP", "VLAN", "NAT", "CSMA/CD", "CSMA/CA", "MAC地址",
         "物理层", "数据链路层", "网络层", "传输层", "应用层", "OSI", "三次握手", "四次挥手", "滑动窗口",
-        "拥塞控制", "路由器", "交换机", "网桥", "集线器", "以太网", "局域网", "广域网", "奈奎斯特", "香农",
+        "拥塞控制", "路由器", "交换机", "网桥", "集线器", "HUB", "以太网", "局域网", "广域网", "奈奎斯特", "香农",
         "曼彻斯特", "IPv4", "IPv6", "分组交换", "电路交换", "网络安全", "数字证书", "邮件服务器", "网络钓鱼",
+        "1000Base", "100Base", "10Base", "802.3", "传输介质", "模拟信号", "数字信号", "模拟数据", "基带传输",
+        "多路复用", "ADSL", "环型拓扑", "拓扑结构", "主动攻击", "被动攻击", "流量分析", "浏览器", "载波", "采样频率",
     ],
     "os": [
-        "死锁", "银行家算法", "临界区", "信号量", "PV操作", "管程", "时间片轮转", "最高响应比", "多级反馈队列",
+        "进程", "线程", "死锁", "银行家算法", "临界区", "信号量", "PV操作", "管程", "时间片轮转", "最高响应比", "多级反馈队列",
         "短作业优先", "先来先服务", "页面置换", "LRU", "缺页", "抖动", "页表", "快表", "TLB", "段页式",
-        "虚拟内存", "虚拟存储", "磁盘调度", "电梯算法", "SPOOLing", "假脱机", "PCB", "进程控制块",
+        "虚拟内存", "虚拟存储", "磁盘调度", "电梯算法", "SPOOLing", "假脱机", "PCB", "进程控制块", "JCB", "作业控制块",
+        "FCB", "文件控制块", "就绪队列", "阻塞队列", "低级调度", "中级调度", "高级调度", "管态", "目态", "管道",
         "系统调用", "特权指令", "用户态", "核心态", "内核态", "多进程", "进程调度", "操作系统",
-        "内存管理", "多道程序", "可变式分区", "分区分配", "存储管理",
+        "内存管理", "多道程序", "可变式分区", "分区分配", "存储管理", "缓冲池", "对换区",
     ],
     "ds": [
-        "二叉树", "三叉树", "哈夫曼", "赫夫曼", "链表", "循环链表", "双向链表", "顺序表", "线性表", "循环队列",
-        "出栈", "入栈", "栈", "队列", "广义表", "邻接矩阵", "邻接表", "拓扑排序", "关键路径", "AOE", "AOV",
+        "二叉树", "三叉树", "哈夫曼", "赫夫曼", "链表", "循环链表", "双向链表", "顺序表", "线性表", "循环队列", "链队列", "双端队列", "优先队列",
+        "出栈", "入栈", "入队", "出队", "栈", "广义表", "邻接矩阵", "邻接表", "拓扑排序", "关键路径", "AOE", "AOV",
         "最小生成树", "Prim", "Kruskal", "Dijkstra", "最短路径", "深度优先", "广度优先", "DFS", "BFS",
         "快速排序", "归并排序", "堆排序", "冒泡排序", "希尔排序", "插入排序", "折半查找", "二分查找",
         "散列表", "哈希表", "B树", "B 树", "B-树", "B+树", "平衡二叉树", "AVL", "线索二叉树", "稀疏矩阵",
@@ -498,9 +521,9 @@ STRONG_CS_ANCHORS = {
     ],
     "newtech": [
         "云计算", "IaaS", "PaaS", "SaaS", "大数据", "Hadoop", "HDFS", "MapReduce", "Spark", "Hive", "HBase",
-        "NoSQL", "物联网", "RFID", "射频", "ZigBee", "MQTT", "边缘计算", "区块链", "机器学习", "深度学习",
-        "神经网络", "人工智能", "数据挖掘", "数字孪生", "微服务", "Docker", "Kubernetes", "车联网",
-        "泛在电力物联网", "虚拟化", "CAP定理", "确认测试", "生物识别", "配置管理",
+        "NoSQL", "物联网", "RFID", "射频", "ZigBee", "MQTT", "边缘计算", "5G", "网络切片", "区块链", "机器学习", "深度学习",
+        "神经网络", "人工智能", "数据挖掘", "KDD", "数字孪生", "微服务", "Docker", "Kubernetes", "车联网",
+        "泛在电力物联网", "虚拟化", "CAP定理", "确认测试", "生物识别", "配置管理", "虚拟现实", "空间信息可视化",
     ],
 }
 
@@ -593,8 +616,8 @@ def normalize_answer(ans_raw: str, qtype: str = "") -> str:
 
 EMBEDDED_OPT_RE = re.compile(r"(?:\s|^)[A-F][.、．：:]\s*\S")
 LEAKED_NEXT_Q_RE = re.compile(
-    r"(?:\s+(?:第|年|[SsTt%])?\d{1,3}(?:\.\d{1,2})?[、.．\-:：]\s*(?:[\u4e00-\u9fa5A-Za-z（(]|$)"
-    r"|\s+第[A-Za-z0-9]{1,3}[.、．时：:]\s*\S"
+    r"(?:\s+(?:第|年|[SsTt%])?\d{1,3}(?:\.\d{1,2})?[lI]?[、.．\-:：]\s*(?:[\u4e00-\u9fa5A-Za-z（(]|$)"
+    r"|\s+第[A-Za-z0-9]{1,3}[.、．时：:耀]\s*\S"
     r"|\s+\d{1,3}\s+[\u4e00-\u9fa5（(][^A-F]{4,}(?:[（(]\s*[A-F]?\s*[）)]|？|\?|[A-D][.、．])"
     r"|\s+\.[\u4e00-\u9fa5]{3,}.*?[A-D][.、．]"
     r"|\s+[A-F][.、．：:]\s*\S.*?[B-F][.、．：:]\s*\S).*$"
@@ -622,10 +645,12 @@ def parse_options(block: str):
     for ln in lines:
         s = ln.strip()
         s = re.sub(r"^([a-f])\s*[.．、:：]\s*", lambda m: m.group(1).upper() + ". ", s)
+        # Also normalize inline lowercase option labels like " ... c．物理设备名"
+        s = re.sub(r"(?<=[\s。；？?）)!！%])([b-d])\s*[.．、:：]\s*(?=[\u4e00-\u9fa50-9①②③④（(])", lambda m: m.group(1).upper() + ". ", s)
         norm_lines.append(s)
     text = "\n".join(norm_lines)
 
-    opt_re = re.compile(r"(?:^|(?<=[\s。；？?）)!！]))([A-F])\s*[.．、:：]\s*", re.MULTILINE)
+    opt_re = re.compile(r"(?:^|(?<=[\s。；？?）)!！%]))([A-F])\s*[.．、:：]\s*", re.MULTILINE)
     matches = list(opt_re.finditer(text))
 
     if len(matches) < 2:
@@ -732,6 +757,35 @@ def parse_options(block: str):
         val = clean_option_text(text[cur_m.end():end_pos])
         if val:
             opts.append({"key": key, "text": val})
+
+    # Recover swallowed Option C inside B when keys are ['A', 'B', 'D'] (OCR dropped dot or read C. as （. / 〔. / c / C,)
+    opt_keys = [o["key"] for o in opts]
+    if opt_keys == ["A", "B", "D"]:
+        b_txt = opts[1]["text"]
+        m_c = re.search(
+            r"\s+(?:[Cc][,，.．、:：]\s*|[（〔]\.\s*|[Cc]\s+(?=[\u4e00-\u9fa5①②③④⑤⑥0-9])|[Cc](?=[\u4e00-\u9fa5①②③④⑤⑥0-9])|\.(?=[\u4e00-\u9fa5]{2,}))",
+            b_txt,
+        )
+        if m_c and m_c.start() >= 1:
+            b_left = clean_option_text(b_txt[:m_c.start()])
+            c_right = clean_option_text(b_txt[m_c.end():])
+            if b_left and c_right:
+                opts = [opts[0], {"key": "B", "text": b_left}, {"key": "C", "text": c_right}, opts[2]]
+
+    # Recover swallowed Option D inside C when keys are ['A', 'B', 'C'] (space-separated "D ..." without dot)
+    opt_keys = [o["key"] for o in opts]
+    if opt_keys == ["A", "B", "C"]:
+        c_txt = opts[2]["text"]
+        m_d = re.search(
+            r"\s+[Dd](?:\s+(?=[\u4e00-\u9fa50-9①②③④])|[.．、,，:：]\s*|(?=[\u4e00-\u9fa5]{2,}))",
+            c_txt,
+        )
+        if m_d and m_d.start() >= 1:
+            c_left = clean_option_text(c_txt[:m_d.start()])
+            d_right = clean_option_text(c_txt[m_d.end():])
+            if c_left and d_right:
+                opts = [opts[0], opts[1], {"key": "C", "text": c_left}, {"key": "D", "text": d_right}]
+
     return stem, opts
 
 
@@ -771,11 +825,40 @@ def detect_section_type(line: str):
 def validate_and_finalize(q: dict):
     """Final per-question integrity sanitizer. Returns None if structurally broken."""
     q["stem"] = strip_inline_watermarks(q["stem"])
+    # Clean leaked previous-question explanation concatenated before a numbered stem (e.g. "，（3）是正确的... 94. 网络中所使用的...")
+    m_prev_leak = re.match(r"^[，,。.；;].{6,100}?\s+\d{1,3}\s*[.．、]\s*([\u4e00-\u9fa5A-Za-z（(].+)$", q["stem"])
+    if m_prev_leak:
+        q["stem"] = m_prev_leak.group(1).strip()
+    # Strip stray leading punctuation left over from OCR question-number stripping
+    q["stem"] = re.sub(r"^[.．、；;，,]+\s*(?=[\u4e00-\u9fa5A-Za-z（(])", "", q["stem"]).strip()
+    # Reject clearly truncated mid-sentence stems (e.g. "配条件并实施过滤，该规则的匹配条件包括（），")
+    if re.match(r"^配条件并实施过滤", q["stem"]):
+        return None
+
     q["explanation"] = strip_inline_watermarks(q.get("explanation", ""))
+    # Strip leading OCR answer+analysis prefixes (e.g. "［答案JC。解析：", "+、【答案】：A，解析：", "131【答案】B：解析：", "5 2 1 4 6 7 3 解析：")
+    q["explanation"] = re.sub(
+        r"^(?:[+、\d\s]{1,20}(?:[［\[【]?(?:【?[答济签簽简备容客][案采茶条东系】]|答案)[^。.\n]{0,16})?|[［\[【]?(?:【?[答济签簽简备容客][案采茶条东系】]|答案)[^。.\n]{0,16})[，,。.、\s•·：:]*(?:【解析】|答案解析|解析)\s*[：:]?\s*",
+        "",
+        q["explanation"],
+    ).strip()
     # Remove leading duplicate "解析：" markers cleanly
     q["explanation"] = re.sub(r"^[，,。.、\s•·]*(?:【解析】|答案解析|解析)\s*[：:]?\s*", "", q["explanation"]).strip()
-    # Strip leaked next-question answer blocks appended inside OCR explanations (e.g. "第479 【答案】...", "第244，人答案］...")
-    q["explanation"] = re.sub(r"\s*(?:第?\d{1,3}[，,、.\s]*(?:【答案】|认签案|签案|人答案|篇系|山签案|［签案|\[签案)).*$", "", q["explanation"]).strip()
+    # Strip leaked next-question answer/explanation blocks appended mid-explanation (e.g. "T7、【济案】：...", "S13.1答采1C。解析：...", "第20！简案...", "全 第74备案...", "8简茶JB1解断：...")
+    m_leak_exp = re.search(
+        r"(?:"
+        r"\s*(?:全\s+|最金\s+|公酱\s*空\s*|叫\s*|门\s*)?"
+        r"(?:第\s*[°\d]{1,4}|[A-Za-z]\d{1,3}(?:\.\d+)?|\d{1,4})"
+        r"[.,，、!！：:\s°l山小【\[［]*"
+        r"(?:【?[答济签簽简备容客][案采茶条东系】]|认签案|签案|簽案|人答案|篇系|山签案|［签案|\[签案|答案\s*[A-F])"
+        r"|\s*(?:简答题|填空题|论述题)\s*$"
+        r")",
+        q["explanation"][5:] if len(q["explanation"]) > 5 else "",
+    )
+    if m_leak_exp:
+        q["explanation"] = q["explanation"][: 5 + m_leak_exp.start()].strip()
+    # Also strip trailing stray non-content OCR garbage after final punctuation
+    q["explanation"] = re.sub(r"\s*(?:公酱\s*空|最金)\s*$", "", q["explanation"]).strip()
     # Clear bogus section-heading / pure-noise / leaked-answer-header explanations
     exp_s = q["explanation"].strip()
     if exp_s and (
@@ -801,6 +884,7 @@ def validate_and_finalize(q: dict):
         stem = re.sub(r"\s*[A4]\s*[.．、:：]?\s*正(?:确)?(?:\s*[,，.。;；]?\s*B\s*[.．、:：]?\s*错(?:误)?)?.*$", "", stem)
         stem = re.sub(r"\s*B\s*[.．、:：]?\s*错(?:误)?.*$", "", stem)
         stem = re.sub(r"\s+第\d{1,3}[.、．].*$", "", stem)
+        stem = re.sub(r"[（(]\s*[>》]\s*$", "（ ）", stem)
         q["stem"] = stem.strip()
         if len(q["stem"]) < 4:
             return None

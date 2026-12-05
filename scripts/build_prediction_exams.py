@@ -22,6 +22,7 @@ Total = 165 Qs, 100.0 pts per exam. Zero duplicates across all 495 questions!
 import os
 import re
 import json
+import difflib
 import hashlib
 import random
 
@@ -987,19 +988,25 @@ def build_verified_data_analysis():
 # ---------------------------------------------------------------------------
 # 4. Quality Filter & Selection from the Extracted Bank
 # ---------------------------------------------------------------------------
-IMG_HINT = re.compile(r"下图|如图|如下[图形表]|下列图形|哪个图形|左图|右图|上图|图中|表\d|见表|根据上述资料|根据以下资料|【资料背景】")
-PUA_RE = re.compile(r"[\uf000-\uf8ff]")
+IMG_HINT = re.compile(
+    r"下图|如图|如下[图形表]|如下所示|下列图形|下列\s*AOE|下列二叉树|哪个图形|左图|右图|上图|图中|表\d|见表|根据上述资料|根据以下资料|【资料背景】|[01]{12,}"
+)
+PUA_RE = re.compile(r"[\ue000-\uf8ff\ufffd]")
 EMBEDDED_OPT_RE = re.compile(r"(?:\s|^)[A-F][.、．：:]\s*\S")
-JUDGE_LEAK_RE = re.compile(r"[A-F4][.、．：:]\s*(?:正|错|对)|B[.、．]错误|A[.、．]正确|\s第?\d{1,3}[.、．]\s*[\u4e00-\u9fa5]")
+JUDGE_LEAK_RE = re.compile(r"[A-F4][.、．：:]\s*(?:正|错|对)|B[.、．]错误|A[.、．]正确|\s第?\d{1,3}[.、．]\s*[\u4e00-\u9fa5]|（\s*>|<\s*）")
 SCRAMBLED_MATH_RE = re.compile(r"(?:^|\s)[=+\-−×÷]\s+[=+\-−×÷](?:\s|$)")
+SEAL_CHAR_RE = re.compile(r"(?:^|\s)[密封线装订](?:\s|$|[（(])")
+LEAK_EXP_RE = re.compile(r"(?:解析\s*[：:]|解断\s*[：:]|简案|简茶|备案|答采|济案|签案|簽案|简答题|填空题|论述题)")
 BAD_OCR = re.compile(
     r"[𦝁𧑐]|(?<![A-Za-z])(?:[A-D]\s+){3,}|^\s*[.,。，]|"
-    r"我困|内斋|沉车|《\s*）|（\s*》|项点|授子|难一|来用|网络交接|奇存器|锴误|通历|解忻|答素|答泰|客案|容案|(?<![\d.])0）|學製|关子|防火墻|"
+    r"我困|内斋|沉车|《\s*）|（\s*》|（\s*>|<\s*）|项点|授子|难一|来用|网络交接|奇存器|锴误|通历|解忻|答素|答泰|客案|容案|(?<![\d.])0）|學製|关子|防火墻|"
     r"兆式|沧式|泽码器|朱效|共扯线|微处重器|权俏|哈夫蔓|构燈|鍪|取洪|套浅|篇要|任储|被淡|签案|"
     r"度为[？?]|结点数为\+|不属子|向题|一株高度|177070\d+|9\s*月\+日|诀心|设计这|"
-    r"费资料|送秒杀|这秒杀|造秒杀|达秒杀|遠秒杀|抄杀|秒余|秒汆|多余技|事业资料|非业资料|罪业资料|业發料|产料下|资料下载|资料下[载报致我杀秋說楼鞍]|"
-    r"公众号|公众[多步乡时台行出]|会众多|公们步|diyik|diyih|dirik|giyik|yikaos|agsh3|eyilai|tlai|ilais|ilnis|ilai8|betuCn|1041-Cn|"
-    r"技卫|技上|技防|技吗|技門|Jsiain|cy2a08|1C1ni8|1ni8|"
+    r"1/0|1:0|DMLA|\bCPL\b|一义排序树|义排字树|折半在找|排学算法|成用价值|中困人民|宿息中心|关予\s*SQL|特珠|•个|同一半段|唯•地|ACESS|数据\s*衣|"
+    r"高度加！|对子根节点|建之的规则|之同|dhop|syatem32|cmdexe|ciNsers|Sdni|interner|过聲|數根選熱|酸楣|捕器|帧何隔值|下一眺|数据通倍|延退时间|"
+    r"费资料|资贷料|送秒杀|这秒杀|造秒杀|达秒杀|遠秒杀|抄杀|秒余|秒汆|注秒茶|道秒茶|多余技|事业资料|非业资料|罪业资料|业發料|产料下|资料下载|资料下[载报致我杀秋說楼鞍]|"
+    r"公众号|公众[多步乡时台行出分片吵等了]|会众多|公们步|第一考试[网区]|diyik|diyih|dirik|giyik|yikaos|yika0sh|kaoshi|kapshi|ka0shi|agsh3|gti\.cn|gsti\.cn|书i\.en|hi\.cn|eyilai|tlai|ilais|ilnis|ilai8|betuCn|1041-Cn|"
+    r"技卫|技上|技防|技吗|技門|Jsiain|cy2a08|1C1ni8|1ni8|103ni8|xlni8|yilni8|站送提|这书就|跟个\s*報|e設个\s*報|跟介|wn\s+线\s+Les|"
     r"微信\d|免费交流|qq群|q9群|cnto[pn]|aznznogoa|中公[·•]?国企|中公金融|中公教育|师说教育|严正声明|翻印必究|盗用必究|正版授权|大学生求职|答案及解析|【答案】|【解析】",
     re.IGNORECASE,
 )
@@ -1031,13 +1038,14 @@ CS_SUBJECT_ANCHORS = {
     "os": [
         "死锁", "银行家算法", "临界区", "信号量", "PV操作", "管程", "时间片轮转", "最高响应比", "多级反馈队列",
         "短作业优先", "先来先服务", "页面置换", "LRU", "缺页", "抖动", "页表", "快表", "TLB", "段页式",
-        "虚拟内存", "虚拟存储", "磁盘调度", "电梯算法", "SPOOLing", "假脱机", "PCB", "进程控制块",
+        "虚拟内存", "虚拟存储", "磁盘调度", "电梯算法", "SPOOLing", "假脱机", "PCB", "进程控制块", "JCB", "作业控制块",
+        "FCB", "文件控制块", "就绪队列", "阻塞队列", "低级调度", "管态", "目态", "管道",
         "系统调用", "特权指令", "用户态", "核心态", "内核态", "多进程", "进程调度", "进程", "线程", "操作系统",
         "内存管理", "多道程序", "可变式分区", "分区分配", "存储管理", "文件系统", "分页", "分段", "作业",
     ],
     "ds": [
-        "二叉树", "三叉树", "哈夫曼", "赫夫曼", "链表", "循环链表", "双向链表", "顺序表", "线性表", "循环队列",
-        "出栈", "入栈", "栈", "队列", "广义表", "邻接矩阵", "邻接表", "拓扑排序", "关键路径", "AOE", "AOV",
+        "二叉树", "三叉树", "哈夫曼", "赫夫曼", "链表", "循环链表", "双向链表", "顺序表", "线性表", "循环队列", "链队列", "双端队列", "优先队列",
+        "出栈", "入栈", "入队", "出队", "栈", "广义表", "邻接矩阵", "邻接表", "拓扑排序", "关键路径", "AOE", "AOV",
         "最小生成树", "Prim", "Kruskal", "Dijkstra", "最短路径", "深度优先", "广度优先", "DFS", "BFS",
         "快速排序", "归并排序", "堆排序", "冒泡排序", "希尔排序", "插入排序", "折半查找", "二分查找",
         "散列表", "哈希表", "哈希", "B树", "B 树", "B-树", "B+树", "平衡二叉树", "AVL", "线索二叉树",
@@ -1144,9 +1152,14 @@ def is_clean_candidate(q: dict, subj: str = "") -> bool:
         return False
     if PUA_RE.search(stem) or PUA_RE.search(exp):
         return False
+    if SEAL_CHAR_RE.search(stem) or SEAL_CHAR_RE.search(exp):
+        return False
     if IMG_HINT.search(stem) or BAD_OCR.search(stem) or BAD_OCR.search(exp):
         return False
-    if exp and SCRAMBLED_MATH_RE.search(exp):
+    if exp and (SCRAMBLED_MATH_RE.search(exp) or LEAK_EXP_RE.search(exp)):
+        return False
+    # Reject unclosed trailing parenthesis or truncated explanation
+    if re.search(r"[（(]\s*$", stem.strip()):
         return False
     # Never allow aptitude/verbal/math-word problems into CS pro subjects or SGCC culture!
     if subj in ("ds", "net", "os", "coa", "db", "newtech") and APT_IN_PRO_RE.search(stem):
@@ -1175,8 +1188,10 @@ def is_clean_candidate(q: dict, subj: str = "") -> bool:
                 not txt
                 or len(txt) > 150
                 or PUA_RE.search(txt)
+                or SEAL_CHAR_RE.search(txt)
                 or EMBEDDED_OPT_RE.search(txt)
                 or BAD_OCR.search(txt)
+                or txt.strip() in ("枝", "找", "s")
             ):
                 return False
         for ch in q["answer"]:
@@ -1252,8 +1267,13 @@ CURATED_EXPLANATIONS = {
     "q_f663bcb842": "传统一维条形码信息容量小、需人工近距离光学可视扫描且难以批量动态读写，无法像RFID射频识别那样实现全自动透明跟踪与贯穿供应链全过程，故错误。",
     "q_7fde64bf1d": "智能互联网以安全、管理、高效、方便为基本精神；在5G及万物智联时代，网络攻击面显著扩大，安全成为智能互联网第一位的核心要求，故正确。",
     "q_b0b32ff2e6": "在文件系统中，源程序、目标代码和可执行文件等按无结构的字符/字节流顺序组织，属于无结构文件（流式文件），而非有结构的记录式文件，故错误。",
-    "q_e18a5496cf": "在向量处理机中，链接（Chaining）技术允许在顺序衔接的向量指令并行集（Convoy）间将前序运算结果直接送入后续向量功能部件，从而提高向量流水线并行度，故正确。",
     "q_e1846e69f8": "射频识别（RFID）利用无线射频信号进行非接触式自动识别，响应速度快，能够准确识别高速运动的物体（如高速公路ETC车辆）并支持多标签同时读取，故错误。",
+    "q_227e97b865": "物联网技术（IoT）通过射频识别（RFID）、传感器、全球定位系统等信息传感设备，按约定协议将物品与网络连接起来，实现信息交换与通信，故选D。",
+    "q_843ad2995d": "国有企业作为中国特色社会主义经济的“顶梁柱”，在推动我国经济由高速增长转向高质量发展中承担重要责任并发挥主体作用，故选B。",
+    "q_e5b2d212b0": "国家电网张北国家风光储输示范工程集风力发电、光伏发电、储能系统与智能输电于一体，有效提升了大型储能与间歇式新能源的协调运行水平，故选B。",
+    "q_95e22411c7": "经典VAX/UNIX 32位虚存地址结构将进程地址空间划分为系统区段、程序区段和控制区段，最高2位表示区段，第9~29位表示页号，最低9位表示页内地址（页大小512B），A、B、C、D均正确。",
+    "q_664d642706": "以太网交换机通过检查收到数据帧的源MAC地址及其进入端口来动态构建和更新MAC地址转发表，实现自学习功能，故正确。",
+    "q_e18a5496cf": "在向量处理机中，链接（Chaining）技术只能在顺序衔接的向量指令并行集（Convoy）之间进行，将前序向量运算结果直接送入后续向量功能部件以提高流水线并行度，故正确。",
 }
 
 
@@ -1297,9 +1317,29 @@ def main():
     data_analysis_sets = build_verified_data_analysis()
     used_ids = set()
     used_stems = set()
+    used_prefixes = set()
+    used_norm_list = []
 
     def stem_sig(s: str) -> str:
         return re.sub(r"[\s\(\)（）【】\[\].,。，、：:？?！!\"'“”‘’_—\-]+", "", s).lower()[:60]
+
+    def is_near_duplicate(norm_s: str) -> bool:
+        if norm_s in used_stems:
+            return True
+        prefix = norm_s[:22]
+        if len(prefix) >= 16 and prefix in used_prefixes:
+            return True
+        for prev in used_norm_list:
+            if abs(len(prev) - len(norm_s)) <= 12 and difflib.SequenceMatcher(None, prev, norm_s).ratio() >= 0.80:
+                return True
+        return False
+
+    def register_stem(s: str):
+        norm_s = stem_sig(s)
+        used_stems.add(norm_s)
+        if len(norm_s) >= 16:
+            used_prefixes.add(norm_s[:22])
+        used_norm_list.append(norm_s)
 
     def pick(subj: str, qtype: str, count: int, exam_idx: int = 0):
         cands = pools[subj][qtype]
@@ -1309,10 +1349,10 @@ def main():
         ordered = cands[exam_idx::3] + [q for i, q in enumerate(cands) if i % 3 != exam_idx]
         for q in ordered:
             sig = stem_sig(q["stem"])
-            if q["id"] in used_ids or sig in used_stems:
+            if q["id"] in used_ids or is_near_duplicate(sig):
                 continue
             used_ids.add(q["id"])
-            used_stems.add(sig)
+            register_stem(q["stem"])
             picked.append(q)
             if len(picked) == count:
                 break
@@ -1358,7 +1398,7 @@ def main():
         pub_singles = []
         for idx, raw_ca in enumerate(CURRENT_AFFAIRS_BY_EXAM[ei]):
             q = make_custom_q(raw_ca, f"{cfg['id']}_ca_{idx+1}", "culture", f"{cfg['title']}·时政押题")
-            used_stems.add(stem_sig(q["stem"]))
+            register_stem(q["stem"])
             pub_singles.append(q)
 
         pub_singles.extend(pick("culture", "single", 11, exam_idx=ei))
@@ -1372,7 +1412,7 @@ def main():
         # --- Section 2: Public Data Analysis (2 passages × 5 Qs = 10 Qs × 0.5 pt = 5.0 pts) ---
         for idx, raw_da in enumerate(data_analysis_sets[ei]):
             q = make_custom_q(raw_da, f"{cfg['id']}_da_{idx+1}", "aptitude", f"{cfg['title']}·行业资料分析")
-            used_stems.add(stem_sig(q["stem"]))
+            register_stem(q["stem"])
             num += 1
             qs.append({**q, "num": num, "section": "pub_data", "points": 0.5})
 
@@ -1381,7 +1421,7 @@ def main():
         custom_by_key = {}
         for idx, raw_cp in enumerate(custom_pro):
             q = make_custom_q(raw_cp, f"{cfg['id']}_cp_{idx+1}", raw_cp["subject"], f"{cfg['title']}·前沿押题")
-            used_stems.add(stem_sig(q["stem"]))
+            register_stem(q["stem"])
             custom_by_key.setdefault((q["subject"], q["type"]), []).append(q)
 
         pro_singles = []
@@ -1447,9 +1487,11 @@ def main():
         for q in qs:
             exp = q.get("explanation", "").strip()
             assert len(exp) >= 12, f"Missing/short explanation on {cfg['id']} #{q['num']} ({q['id']}): {exp!r}"
+            assert not LEAK_EXP_RE.search(exp), f"Leaked next-Q/header in explanation on {cfg['id']} #{q['num']} ({q['id']}): {exp[:80]}"
             fields = [q["stem"], exp] + [o["text"] for o in q["options"]]
             for ft in fields:
                 assert not PUA_RE.search(ft), f"PUA char leaked into {cfg['id']} #{q['num']} ({q['id']})"
+                assert not SEAL_CHAR_RE.search(ft), f"Seal char leaked into {cfg['id']} #{q['num']} ({q['id']}): {ft[:80]}"
                 assert not BAD_OCR.search(ft), f"OCR/watermark leaked into {cfg['id']} #{q['num']} ({q['id']}): {ft[:80]}"
             if q["type"] in ("single", "multi"):
                 for o in q["options"]:
@@ -1466,10 +1508,18 @@ def main():
         })
         print(f"[BUILT] {cfg['title']}: {total_q} Qs, {total_pts} pts (pub={pub_pts}, pro={pro_pts})")
 
-    # Verify global uniqueness across ALL 495 questions
-    all_qids = [q["id"] for ex in exams for q in ex["questions"]]
+    # Verify global uniqueness & zero near-duplicates across ALL 495 questions
+    all_qs = [q for ex in exams for q in ex["questions"]]
+    all_qids = [q["id"] for q in all_qs]
     assert len(all_qids) == 495
     assert len(set(all_qids)) == 495, "Duplicate question ID detected across prediction exams!"
+    seen_prefixes = {}
+    for q in all_qs:
+        sig = stem_sig(q["stem"])
+        pref = sig[:22]
+        if len(pref) >= 16:
+            assert pref not in seen_prefixes, f"Near-duplicate stems in prediction exams: {q['id']} vs {seen_prefixes[pref]}"
+            seen_prefixes[pref] = q["id"]
 
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         json.dump(exams, f, ensure_ascii=False, separators=(",", ":"))

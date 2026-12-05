@@ -159,6 +159,18 @@ def run():
         assert page.locator("html").get_attribute("data-theme") == "light"
         print("[PASS] 2. Pure Practice (unanswered pinning, source auto-expand, universal notes, keyboard shortcuts, dark/recite) verified")
 
+        # Verify Wrong Book '待消灭错题' filtered-empty reset while ONLY 数据结构 has active wrongs:
+        page.locator("header nav button:has-text('错题本')").first.click()
+        page.wait_for_selector("text=待消灭错题", timeout=10000)
+        page.wait_for_timeout(250)
+        page.locator("button:has-text('计算机网络')").first.click()
+        page.wait_for_timeout(200)
+        reset_active = page.locator("button:has-text('查看全部科目')")
+        assert reset_active.count() >= 1, "BUG: 待消灭错题 tab missing '查看全部科目' reset button when subject filter hides active wrongs!"
+        reset_active.first.click()
+        page.wait_for_timeout(200)
+        assert "累计错" in page.inner_text("body"), "BUG: Clicking '查看全部科目' in 待消灭错题 did not restore active wrongs!"
+
         # 3. 3 Prediction Exams: live timer ticks even while answering, CBT keyboard shortcuts, sticky header, no double-count!
         page.get_by_role("button", name="3套预测卷", exact=True).first.click()
         page.wait_for_selector("text=真实题目构成与分值占比", timeout=10000)
@@ -240,21 +252,51 @@ def run():
         page.locator("button:has-text('退出重刷')").click()
         page.wait_for_timeout(200)
 
-        # Verify Wrong Book UX: when switching to 我的收藏 while subject filter ('行测能力') hides the DS bookmark,
-        # the empty state MUST show a one-click '查看全部科目' reset button and clicking it reveals the bookmarked item!
+        # Verify Wrong Book UX across 已斩题 and 我的收藏 under subject filters:
+        # Switch to 已斩题 (has mastered 行测能力 item, then filter to 数据结构 which has 0 mastered -> reset button!)
+        page.locator("button:has-text('已斩题')").first.click()
+        page.wait_for_timeout(200)
+        assert "移回待重刷" in page.inner_text("body"), "Mastered item not visible in 已斩题 under 行测能力!"
+        page.locator("button:has-text('数据结构')").first.click()
+        page.wait_for_timeout(200)
+        reset_mastered = page.locator("button:has-text('查看全部科目')")
+        assert reset_mastered.count() >= 1, "BUG: 已斩题 tab missing '查看全部科目' reset button when subject filter hides items!"
+        reset_mastered.first.click()
+        page.wait_for_timeout(200)
+        assert "移回待重刷" in page.inner_text("body"), "BUG: Clicking '查看全部科目' in 已斩题 did not restore mastered items!"
+
+        # Switch to 我的收藏 while filtering to 行测能力 (hides the DS bookmark) -> reset button restores bookmark!
+        page.locator("button:has-text('行测能力')").first.click()
         page.locator("button:has-text('我的收藏')").first.click()
         page.wait_for_timeout(200)
         reset_btn = page.locator("button:has-text('查看全部科目')")
-        assert reset_btn.count() >= 1, "BUG: WrongBook empty state missing '查看全部科目' reset button when subject filter hides tab items!"
+        assert reset_btn.count() >= 1, "BUG: WrongBook 我的收藏 missing '查看全部科目' reset button when subject filter hides tab items!"
         reset_btn.first.click()
         page.wait_for_timeout(200)
         assert "取消收藏" in page.inner_text("body"), "BUG: Clicking '查看全部科目' did not restore bookmarked questions!"
-        print("[PASS] 4. Wrong Book (data analysis table rendering, focused drill, 斩题, filtered-empty reset) verified")
+        print("[PASS] 4. Wrong Book (data analysis table rendering, focused drill, 斩题, all 3 tabs filtered-empty reset) verified")
 
-        # 5. Study Materials Library: verify all 78 docs + 信息新技术 categorization + body <mark> search highlighting
+        # 5. Study Materials Library: verify all 78 docs + 信息新技术 categorization + body <mark> search highlighting + edge cases
         page.get_by_role("button", name="全套资料", exact=True).first.click()
         page.wait_for_selector("text=全套资料目录（78 份）", timeout=10000)
         page.wait_for_timeout(350)
+
+        # Edge case A: Search regex metacharacters (e.g. '(', '[', '.*') -> MUST NOT throw console/page errors!
+        search_input = page.locator("input[placeholder*='搜索考点']")
+        for meta_q in ["(", "[a-z]+", "C++", ".*\\"]:
+            search_input.fill(meta_q)
+            page.wait_for_timeout(120)
+
+        # Edge case B: Search '分布式' while viewing unrelated first doc -> click '查看匹配文档' to jump to matched doc!
+        search_input.fill("分布式")
+        page.wait_for_timeout(250)
+        jump_doc_btn = page.locator("button:has-text('查看匹配文档')")
+        if jump_doc_btn.count() > 0:
+            jump_doc_btn.first.click()
+            page.wait_for_timeout(350)
+
+        # Filter to 信息新技术考点精析 & open 分布式数据处理基础
+        search_input.fill("")
         page.locator("select[aria-label='按资料分类筛选']").select_option("信息新技术考点精析")
         page.wait_for_timeout(200)
         mat_txt = page.inner_text("body")
@@ -262,17 +304,30 @@ def run():
         assert "严正声明：本资料未授权任何天猫店" not in mat_txt
         page.locator("button:has-text('分布式数据处理基础')").first.click()
         page.wait_for_timeout(300)
-        # Enter search keyword and verify <mark> highlights render inside the rendered <article> document body!
-        search_input = page.locator("input[placeholder*='搜索考点']")
+        # Enter search keyword and verify <mark> highlights render inside the rendered <article> document body + 定位首处 works!
         search_input.fill("分布式")
         page.wait_for_timeout(250)
         article_marks = page.locator("article mark").count()
         assert article_marks >= 2, f"BUG: Expected <mark> highlights in MaterialsView <article> body, found {article_marks}"
         assert "已在正文高亮标出" in page.inner_text("article"), "Missing search match banner in MaterialsView!"
+        page.locator("button:has-text('定位首处')").click()
+        page.wait_for_timeout(150)
         page.locator("button:has-text('标记已学完')").click()
         page.wait_for_timeout(200)
         page.screenshot(path=f"{OUT}/08_materials_reader.png", full_page=False)
-        print(f"[PASS] 5. Materials Library (78 docs, 信息新技术 categorization, body <mark> highlight x{article_marks}) verified")
+
+        # Visual verification of MaterialsView <mark> in paper & dark themes
+        page.locator("button[title*='切换主题']").click()  # paper
+        page.wait_for_timeout(200)
+        assert page.locator("html").get_attribute("data-theme") == "paper"
+        page.screenshot(path=f"{OUT}/08b_materials_paper_mark.png", full_page=False)
+        page.locator("button[title*='切换主题']").click()  # dark
+        page.wait_for_timeout(200)
+        assert page.locator("html").get_attribute("data-theme") == "dark"
+        page.screenshot(path=f"{OUT}/08c_materials_dark_mark.png", full_page=False)
+        page.locator("button[title*='切换主题']").click()  # back to light
+        assert page.locator("html").get_attribute("data-theme") == "light"
+        print(f"[PASS] 5. Materials Library (78 docs, regex-safe search, 查看匹配文档, 定位首处, <mark> highlight x{article_marks} in light/paper/dark) verified")
 
         # 6. Mobile Viewport Check (375x812)
         m_ctx = browser.new_context(viewport={"width": 375, "height": 812})

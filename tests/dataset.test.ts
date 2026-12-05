@@ -4,13 +4,15 @@ import path from 'node:path';
 import type { Manifest, MaterialFull, PredictionExam, Question } from '../src/types';
 
 const DATA_DIR = path.resolve(__dirname, '../public/data');
-const PUA_RE = /[\uf000-\uf8ff]/;
+const PUA_RE = /[\ue000-\uf8ff\ufffd]/;
+const SEAL_CHAR_RE = /(?:^|\s)[密封线装订](?:\s|$|[（(])/;
 const EMBEDDED_OPT_RE = /(?:\s|^)[A-F][.、．：:]\s*\S/;
-const JUDGE_OPT_LEAK_RE = /[A-F4][.、．：:]\s*(?:正|错|对)|B[.、．]错误|A[.、．]正确/;
+const JUDGE_OPT_LEAK_RE = /[A-F4][.、．：:]\s*(?:正|错|对)|B[.、．]错误|A[.、．]正确|（\s*>/;
+const LEAK_EXP_RE = /(?:解析\s*[：:]|解断\s*[：:]|简案|简茶|备案|答采|济案|签案|簽案|简答题|填空题|论述题)/;
 const BANK_WATERMARK_RE =
-  /费资料|送秒杀|这秒杀|造秒杀|达秒杀|遠秒杀|抄杀|秒余|秒汆|多余技|事业资料|非业资料|罪业资料|业發料|产料下|资料下载|资料下[载报致我杀秋說楼鞍]|公众号|公众[多步乡时台行出]|会众多|公们步|diyik|diyih|dirik|giyik|yikaos|agsh3|eyilai|tlai|ilais|ilnis|ilai8|betuCn|1041-Cn|技卫|技上|技防|技吗|技門|Jsiain|cy2a08|1C1ni8|1ni8|中公[·•]?国企|中公金融|中公教育|师说教育|严正声明|翻印必究|盗用必究|正版授权|大学生求职|cnto[pn]|aznznogoa|qq群|q9群|免费交流|领密卷|报名专线|微信[12]/i;
+  /费资料|资贷料|送秒杀|这秒杀|造秒杀|达秒杀|遠秒杀|抄杀|秒余|秒汆|注秒茶|道秒茶|多余技|事业资料|非业资料|罪业资料|业發料|产料下|资料下载|资料下[载报致我杀秋說楼鞍]|公众号|公众[多步乡时台行出分片吵等了]|会众多|公们步|第一考试[网区]|diyik|diyih|dirik|giyik|yikaos|yika0sh|kaoshi|kapshi|ka0shi|agsh3|gti\.cn|gsti\.cn|书i\.en|eyilai|tlai|ilais|ilnis|ilai8|betuCn|1041-Cn|技卫|技上|技防|技吗|技門|Jsiain|cy2a08|1C1ni8|1ni8|103ni8|xlni8|yilni8|站送提|这书就|跟个\s*報|e設个\s*報|wn\s+线\s+Les|中公[·•]?国企|中公金融|中公教育|师说教育|严正声明|翻印必究|盗用必究|正版授权|大学生求职|cnto[pn]|aznznogoa|qq群|q9群|免费交流|领密卷|报名专线|微信[12]/i;
 const PRED_WATERMARK_RE =
-  /费资料|秒杀|抄杀|秒余|秒汆|多余技|事业资料|非业资料|罪业资料|业發料|产料下|资料下载|公众号|公众[多步乡时台行出]|会众多|公们步|diyik|diyih|dirik|giyik|yikaos|agsh3|eyilai|tlai|ilais|ilnis|ilai8|betuCn|1041-Cn|技卫|技上|技防|技吗|技門|Jsiain|cy2a08|1C1ni8|1ni8|中公|师说|严正声明|微信\d|扫码|QQ群|qq群|cnto[pn]|aznznogoa|免费交流|答案及解析|【答案】|【解析】/i;
+  /费资料|资贷料|秒杀|抄杀|秒余|秒汆|注秒茶|道秒茶|多余技|事业资料|非业资料|罪业资料|业發料|产料下|资料下载|公众号|公众[多步乡时台行出分片吵等了]|会众多|公们步|第一考试[网区]|diyik|diyih|dirik|giyik|yikaos|yika0sh|kaoshi|kapshi|ka0shi|agsh3|gti\.cn|gsti\.cn|书i\.en|eyilai|tlai|ilais|ilnis|ilai8|betuCn|1041-Cn|技卫|技上|技防|技吗|技門|Jsiain|cy2a08|1C1ni8|1ni8|103ni8|xlni8|yilni8|站送提|这书就|跟个\s*報|e設个\s*報|wn\s+线\s+Les|中公|师说|严正声明|微信\d|扫码|QQ群|qq群|cnto[pn]|aznznogoa|免费交流|答案及解析|【答案】|【解析】/i;
 
 describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
   const manifest: Manifest = JSON.parse(
@@ -26,6 +28,10 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
       ['一兆(1M)主存容量可表示成', []],
       ['关系模式设计不当所引起的问题', []],
       ['子模式 DDL 用来描述', []],
+      ['1000BaseLX 使用的传输介质是', []],
+      ['文件控制块(FCB)', []],
+      ['任务作业的 JCB 就连成一串', []],
+      ['关于数据仓库的描述正确的是', []],
     ]);
 
     for (const s of manifest.subjects) {
@@ -43,11 +49,16 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
           if (q.stem.includes(needle)) list.push(q.subject);
         }
 
-        // Zero PUA symbols & zero OCR watermarks across the entire bank
+        // Zero PUA symbols, zero seal margin chars & zero OCR watermarks across the entire bank
         expect(q.stem).not.toMatch(PUA_RE);
         expect(q.explanation).not.toMatch(PUA_RE);
+        expect(q.stem).not.toMatch(SEAL_CHAR_RE);
+        expect(q.explanation).not.toMatch(SEAL_CHAR_RE);
         expect(q.stem).not.toMatch(BANK_WATERMARK_RE);
         expect(q.explanation).not.toMatch(BANK_WATERMARK_RE);
+        if (q.explanation.length > 10 && !/由第\s*\d+\s*题解析可知/.test(q.explanation)) {
+          expect(q.explanation.slice(4)).not.toMatch(LEAK_EXP_RE);
+        }
 
         if (q.type === 'single' || q.type === 'multi') {
           expect(q.options.length).toBeGreaterThanOrEqual(2);
@@ -57,6 +68,7 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
             expect(o.text.trim().length).toBeGreaterThan(0);
             expect(o.text).not.toMatch(/答案及解析|【答案】|【解析】/);
             expect(o.text).not.toMatch(PUA_RE);
+            expect(o.text).not.toMatch(SEAL_CHAR_RE);
             expect(o.text).not.toMatch(BANK_WATERMARK_RE);
             expect(o.text).not.toMatch(EMBEDDED_OPT_RE);
           }
@@ -87,6 +99,10 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
     expect(subjectSpotChecks.get('一兆(1M)主存容量可表示成')).toEqual(['coa']);
     expect(subjectSpotChecks.get('关系模式设计不当所引起的问题')).toEqual(['db']);
     expect(subjectSpotChecks.get('子模式 DDL 用来描述')).toEqual(['db']);
+    expect(subjectSpotChecks.get('1000BaseLX 使用的传输介质是')).toEqual(['net']);
+    expect(subjectSpotChecks.get('文件控制块(FCB)')).toEqual(['os']);
+    expect(subjectSpotChecks.get('任务作业的 JCB 就连成一串')).toEqual(['os']);
+    expect(subjectSpotChecks.get('关于数据仓库的描述正确的是')).toEqual(['db']);
 
     expect(total).toBe(manifest.totalQuestions);
     expect(total).toBeGreaterThan(6400);
@@ -127,6 +143,7 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
     expect(exams.length).toBe(3);
 
     const seenIds = new Set<string>();
+    const seenPrefixes = new Set<string>();
     for (const exam of exams) {
       expect(exam.durationMinutes).toBe(180);
       expect(exam.questions.length).toBe(165);
@@ -139,6 +156,12 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
       for (const q of exam.questions) {
         expect(seenIds.has(q.id)).toBe(false);
         seenIds.add(q.id);
+        const normStem = q.stem.replace(/[\s()（）【】[\].,。，、：:？?！!"'“”‘’_—-]+/g, '').toLowerCase();
+        const pref = normStem.slice(0, 22);
+        if (pref.length >= 16) {
+          expect(seenPrefixes.has(pref)).toBe(false);
+          seenPrefixes.add(pref);
+        }
         counts[q.section] = (counts[q.section] ?? 0) + 1;
         sumPts += q.points;
         if (q.section.startsWith('pub_')) pubPts += q.points;
@@ -149,10 +172,12 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
         expect(q.explanation.trim().length).toBeGreaterThanOrEqual(12);
         expect(q.explanation).not.toContain('原资料未附标准答案');
 
-        // Zero PUA & zero OCR watermark fragments across stem, explanation, and options
+        // Zero PUA, zero seal chars, zero leaked explanations & zero OCR watermark fragments
+        expect(q.explanation).not.toMatch(LEAK_EXP_RE);
         const fields = [q.stem, q.explanation, ...q.options.map((o) => o.text)];
         for (const ft of fields) {
           expect(ft).not.toMatch(PUA_RE);
+          expect(ft).not.toMatch(SEAL_CHAR_RE);
           expect(ft).not.toMatch(PRED_WATERMARK_RE);
         }
 

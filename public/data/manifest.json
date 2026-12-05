@@ -1,13 +1,13 @@
 {
-  "totalQuestions": 6670,
-  "rawQuestions": 7706,
-  "answeredQuestions": 6439,
+  "totalQuestions": 6679,
+  "rawQuestions": 7722,
+  "answeredQuestions": 6448,
   "totalMaterials": 78,
   "totalSourceFiles": 215,
   "typeCounts": {
-    "single": 4073,
-    "multi": 1017,
-    "judge": 1267,
+    "single": 4080,
+    "multi": 1020,
+    "judge": 1266,
     "blank": 313
   },
   "subjects": [
@@ -17,7 +17,7 @@
       "short": "数据结构",
       "group": "pro",
       "color": "#059669",
-      "count": 1319
+      "count": 1259
     },
     {
       "id": "net",
@@ -25,7 +25,7 @@
       "short": "计算机网络",
       "group": "pro",
       "color": "#0284c7",
-      "count": 757
+      "count": 800
     },
     {
       "id": "os",
@@ -33,7 +33,7 @@
       "short": "操作系统",
       "group": "pro",
       "color": "#7c3aed",
-      "count": 662
+      "count": 678
     },
     {
       "id": "coa",
@@ -41,7 +41,7 @@
       "short": "计组原理",
       "group": "pro",
       "color": "#d97706",
-      "count": 796
+      "count": 788
     },
     {
       "id": "db",
@@ -49,7 +49,7 @@
       "short": "数据库",
       "group": "pro",
       "color": "#e11d48",
-      "count": 579
+      "count": 591
     },
     {
       "id": "newtech",
@@ -57,7 +57,7 @@
       "short": "信息新技术",
       "group": "pro",
       "color": "#0891b2",
-      "count": 283
+      "count": 281
     },
     {
       "id": "culture",
@@ -65,7 +65,7 @@
       "short": "企化/战略/时政",
       "group": "pub",
       "color": "#dc2626",
-      "count": 1320
+      "count": 1325
     },
     {
       "id": "aptitude",
@@ -73,7 +73,7 @@
       "short": "行测能力",
       "group": "pub",
       "color": "#4f46e5",
-      "count": 954
+      "count": 957
     }
   ],
   "sources": [
@@ -301,6 +301,7 @@
       "rawCount": 25,
       "count": 25,
       "subjects": [
+        "net",
         "newtech"
       ]
     },
@@ -313,7 +314,6 @@
       "count": 20,
       "subjects": [
         "coa",
-        "ds",
         "os"
       ]
     },
@@ -370,7 +370,8 @@
       "rawCount": 25,
       "count": 25,
       "subjects": [
-        "newtech"
+        "newtech",
+        "os"
       ]
     },
     {
@@ -873,8 +874,8 @@
       "name": "2、2021年国家电网-计算机类真题",
       "group": "历年真题",
       "relPath": "02国家电网笔试资料-计算机类/【真题&模拟题】2014-2022年真题/2、2021年国家电网-计算机类真题.pdf",
-      "rawCount": 134,
-      "count": 134,
+      "rawCount": 135,
+      "count": 135,
       "subjects": [
         "aptitude",
         "coa",
@@ -891,8 +892,8 @@
       "name": "3、2020年国家电网-计算机类真题",
       "group": "历年真题",
       "relPath": "02国家电网笔试资料-计算机类/【真题&模拟题】2014-2022年真题/3、2020年国家电网-计算机类真题.pdf",
-      "rawCount": 138,
-      "count": 138,
+      "rawCount": 139,
+      "count": 139,
       "subjects": [
         "aptitude",
         "coa",
@@ -909,8 +910,8 @@
       "name": "4、2019年国家电网-计算机类真题",
       "group": "历年真题",
       "relPath": "02国家电网笔试资料-计算机类/【真题&模拟题】2014-2022年真题/4、2019年国家电网-计算机类真题.pdf",
-      "rawCount": 122,
-      "count": 120,
+      "rawCount": 127,
+      "count": 125,
       "subjects": [
         "aptitude",
         "coa",
@@ -945,8 +946,8 @@
       "name": "6、2017年国家电网-计算机类真题",
       "group": "历年真题",
       "relPath": "02国家电网笔试资料-计算机类/【真题&模拟题】2014-2022年真题/6、2017年国家电网-计算机类真题.pdf",
-      "rawCount": 101,
-      "count": 100,
+      "rawCount": 102,
+      "count": 101,
       "subjects": [
         "aptitude",
         "coa",
@@ -1013,8 +1014,8 @@
       "name": "（全新）国网江西电力招聘（计算机类）近年考试真题汇总（含解析）",
       "group": "历年真题",
       "relPath": "02国家电网笔试资料-计算机类/【真题&模拟题】2014-2022年真题/真题/（全新）国网江西电力招聘（计算机类）近年考试真题汇总（含解析）.pdf",
-      "rawCount": 384,
-      "count": 383,
+      "rawCount": 387,
+      "count": 386,
       "subjects": [
         "aptitude",
         "coa",
@@ -1041,8 +1042,8 @@
       "name": "电网1000题题本（计算机类）",
       "group": "电网1000题",
       "relPath": "02国家电网笔试资料-计算机类/【真题&模拟题】2014-2022年真题/知识点与题本/2021年电网1000题题本-计算机类-145页.pdf",
-      "rawCount": 848,
-      "count": 824,
+      "rawCount": 850,
+      "count": 826,
       "subjects": [
         "aptitude",
         "coa",
@@ -1117,7 +1118,7 @@
       "rawCount": 15,
       "count": 15,
       "subjects": [
-        "ds",
+        "coa",
         "os"
       ]
     },
@@ -1287,8 +1288,8 @@
       "name": "5.《操作系统》模拟题库（五）",
       "group": "综合模拟题库",
       "relPath": "02国家电网笔试资料-计算机类/【真题&模拟题】2014-2022年真题/计算机模拟题/操作系统/5.《操作系统》模拟题库（五）.pdf",
-      "rawCount": 28,
-      "count": 28,
+      "rawCount": 30,
+      "count": 30,
       "subjects": [
         "os"
       ]
@@ -1445,7 +1446,7 @@
       "name": "1.《国家电网公共与行业知识》决胜模拟题库（一）【打印版】",
       "group": "行测专项题库",
       "relPath": "01公共与行业知识-行测（公共）/3.《国网笔试—公共与行业知识》决胜模拟题库/1.《国家电网公共与行业知识》决胜模拟题库（一）【打印版】.pdf",
-      "rawCount": 89,
+      "rawCount": 90,
       "count": 84,
       "subjects": [
         "aptitude"
@@ -1859,7 +1860,7 @@
       "title": "一般能力考点全解：判断推理",
       "category": "行测一般能力精析",
       "subject": "aptitude",
-      "charCount": 34257,
+      "charCount": 34255,
       "sectionCount": 154,
       "preview": "国家电网招聘考试《一般能力-判断推理》考点全解——判断推理概况判断推理基本概况（一）考查内容判断推理包括图形推理、定义判断、类比推理、逻辑判断和事件排序五种题型，主要考查报考者的逻辑分析能力、综合、判断和推理能力。\n1.图形推理图形推理考查"
     },
@@ -2246,7 +2247,7 @@
       "title": "1、《信息新技术》考点精析：分布式数据处理基础（分布式数据库、分布式文件系统、虚拟化、区块链等基本概念、主流框架）",
       "category": "信息新技术考点精析",
       "subject": "newtech",
-      "charCount": 5925,
+      "charCount": 5918,
       "sectionCount": 2,
       "preview": "国家电网招聘考试"
     },
@@ -2318,7 +2319,7 @@
       "title": "2021电网学霸笔记--计算机类",
       "category": "综合学霸笔记与考点速记",
       "subject": "ds",
-      "charCount": 21407,
+      "charCount": 21334,
       "sectionCount": 85,
       "preview": "1.三级模式\n（1）模式模式也称为逻辑模式，是数据库中全体数据的逻辑结构和特征的描述，是所有用户的公共视图。一个数据库只有一个模式。\n（2）外模式外模式是模式的一个子集，即在一个模式中可以有多个外模式。通常被称为子模式或者用户模式，也可以理"
     },
@@ -2327,7 +2328,7 @@
       "title": "2021考点速记手册--计算机类",
       "category": "综合学霸笔记与考点速记",
       "subject": "ds",
-      "charCount": 11598,
+      "charCount": 11484,
       "sectionCount": 34,
       "preview": "qa群目录"
     }

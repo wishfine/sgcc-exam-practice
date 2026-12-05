@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
   BookOpen,
@@ -36,7 +36,7 @@ function renderHighlighted(text: string, query: string): ReactNode {
     part.toLowerCase() === kwLower ? (
       <mark
         key={idx}
-        className="bg-amber-200/85 dark:bg-amber-500/35 text-main rounded px-0.5 font-medium"
+        className="bg-amber-300/80 dark:bg-amber-400/35 text-main rounded px-0.5 font-medium ring-1 ring-amber-400/40 dark:ring-amber-400/30"
       >
         {part}
       </mark>
@@ -66,6 +66,7 @@ export function MaterialsView({
   const [fullDoc, setFullDoc] = useState<MaterialFull | null>(null);
   const [loadingDoc, setLoadingDoc] = useState(false);
   const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg'>('base');
+  const articleRef = useRef<HTMLElement>(null);
 
   const categories = useMemo(() => {
     const map = new Map<string, number>();
@@ -223,7 +224,7 @@ export function MaterialsView({
         ) : !fullDoc ? (
           <div className="py-24 text-center text-mute text-sm">请从左侧选择一份复习资料</div>
         ) : (
-          <article className="space-y-6">
+          <article ref={articleRef} className="space-y-6">
             {/* Reader Header */}
             <header className="pb-4 border-b border-line space-y-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -231,7 +232,7 @@ export function MaterialsView({
                   className="px-2.5 py-0.5 rounded-md font-semibold"
                   style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
                 >
-                  {fullDoc.category}
+                  {renderHighlighted(fullDoc.category, trimmedKeyword)}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-md subtle-surface text-sub">
                   {SUBJECT_LABEL[fullDoc.subject]}
@@ -253,17 +254,31 @@ export function MaterialsView({
                         当前文档命中 <strong className="font-mono text-amber-700 dark:text-amber-300">{docMatchCount}</strong> 处「{trimmedKeyword}」，已在正文高亮标出
                       </>
                     ) : (
-                      <>当前文档未命中「{trimmedKeyword}」</>
+                      <>当前文档正文未命中「{trimmedKeyword}」</>
                     )}
                   </span>
-                  {docMatchCount === 0 && filteredList.length > 0 && filteredList[0].id !== fullDoc.id && (
-                    <button
-                      onClick={() => setSelectedMatId(filteredList[0].id)}
-                      className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 transition cursor-pointer"
-                    >
-                      查看匹配文档
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {docMatchCount > 0 && (
+                      <button
+                        onClick={() =>
+                          articleRef.current
+                            ?.querySelector('section mark, h1 mark')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 transition cursor-pointer"
+                      >
+                        定位首处
+                      </button>
+                    )}
+                    {docMatchCount === 0 && filteredList.length > 0 && filteredList[0].id !== fullDoc.id && (
+                      <button
+                        onClick={() => setSelectedMatId(filteredList[0].id)}
+                        className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 transition cursor-pointer"
+                      >
+                        查看匹配文档
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -333,7 +348,7 @@ export function MaterialsView({
                       href={`#mat-sec-${idx}`}
                       className="px-2.5 py-1 rounded-lg text-[11px] card-surface text-sub hover:text-emerald-600 transition truncate max-w-[220px]"
                     >
-                      {sec.heading}
+                      {renderHighlighted(sec.heading, trimmedKeyword)}
                     </a>
                   ))}
                 </div>
