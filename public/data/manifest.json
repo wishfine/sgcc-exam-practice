@@ -1,13 +1,13 @@
 {
-  "totalQuestions": 6679,
-  "rawQuestions": 7722,
-  "answeredQuestions": 6448,
+  "totalQuestions": 6673,
+  "rawQuestions": 7719,
+  "answeredQuestions": 6444,
   "totalMaterials": 78,
   "totalSourceFiles": 215,
   "typeCounts": {
-    "single": 4080,
-    "multi": 1020,
-    "judge": 1266,
+    "single": 4081,
+    "multi": 1019,
+    "judge": 1260,
     "blank": 313
   },
   "subjects": [
@@ -17,7 +17,7 @@
       "short": "数据结构",
       "group": "pro",
       "color": "#059669",
-      "count": 1259
+      "count": 1254
     },
     {
       "id": "net",
@@ -25,7 +25,7 @@
       "short": "计算机网络",
       "group": "pro",
       "color": "#0284c7",
-      "count": 800
+      "count": 798
     },
     {
       "id": "os",
@@ -33,7 +33,7 @@
       "short": "操作系统",
       "group": "pro",
       "color": "#7c3aed",
-      "count": 678
+      "count": 677
     },
     {
       "id": "coa",
@@ -41,7 +41,7 @@
       "short": "计组原理",
       "group": "pro",
       "color": "#d97706",
-      "count": 788
+      "count": 790
     },
     {
       "id": "db",
@@ -65,7 +65,7 @@
       "short": "企化/战略/时政",
       "group": "pub",
       "color": "#dc2626",
-      "count": 1325
+      "count": 1326
     },
     {
       "id": "aptitude",
@@ -73,7 +73,7 @@
       "short": "行测能力",
       "group": "pub",
       "color": "#4f46e5",
-      "count": 957
+      "count": 956
     }
   ],
   "sources": [
@@ -1014,10 +1014,9 @@
       "name": "（全新）国网江西电力招聘（计算机类）近年考试真题汇总（含解析）",
       "group": "历年真题",
       "relPath": "02国家电网笔试资料-计算机类/【真题&模拟题】2014-2022年真题/真题/（全新）国网江西电力招聘（计算机类）近年考试真题汇总（含解析）.pdf",
-      "rawCount": 387,
-      "count": 386,
+      "rawCount": 384,
+      "count": 383,
       "subjects": [
-        "aptitude",
         "coa",
         "db",
         "ds",
@@ -1031,8 +1030,8 @@
       "name": "6.重点看国家电网有限公司高校毕业生招聘考试公共与行业知识题库",
       "group": "官方重点题库",
       "relPath": "00企业文化、电力与能源战略（公共）/6.重点看国家电网有限公司高校毕业生招聘考试公共与行业知识题库.pdf",
-      "rawCount": 789,
-      "count": 788,
+      "rawCount": 790,
+      "count": 789,
       "subjects": [
         "culture"
       ]
@@ -1059,8 +1058,8 @@
       "name": "1.《操作系统》模拟题库（一）",
       "group": "综合模拟题库",
       "relPath": "02国家电网笔试资料-计算机类/【真题&模拟题】2014-2022年真题/计算机模拟题/操作系统/1.《操作系统》模拟题库（一）.pdf",
-      "rawCount": 49,
-      "count": 49,
+      "rawCount": 48,
+      "count": 48,
       "subjects": [
         "os"
       ]
@@ -2319,7 +2318,7 @@
       "title": "2021电网学霸笔记--计算机类",
       "category": "综合学霸笔记与考点速记",
       "subject": "ds",
-      "charCount": 21334,
+      "charCount": 21333,
       "sectionCount": 85,
       "preview": "1.三级模式\n（1）模式模式也称为逻辑模式，是数据库中全体数据的逻辑结构和特征的描述，是所有用户的公共视图。一个数据库只有一个模式。\n（2）外模式外模式是模式的一个子集，即在一个模式中可以有多个外模式。通常被称为子模式或者用户模式，也可以理"
     },

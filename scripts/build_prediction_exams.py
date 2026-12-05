@@ -997,12 +997,31 @@ JUDGE_LEAK_RE = re.compile(r"[A-F4][.、．：:]\s*(?:正|错|对)|B[.、．]错
 SCRAMBLED_MATH_RE = re.compile(r"(?:^|\s)[=+\-−×÷]\s+[=+\-−×÷](?:\s|$)")
 SEAL_CHAR_RE = re.compile(r"(?:^|\s)[密封线装订](?:\s|$|[（(])")
 LEAK_EXP_RE = re.compile(r"(?:解析\s*[：:]|解断\s*[：:]|简案|简茶|备案|答采|济案|签案|簽案|简答题|填空题|论述题)")
+# Reject OCR-corrupted Roman-numeral options & stems (e.g. "II 和川", "仅|和II", "仅1和！", '1，"，"', '".启动程序', "仅 II、II")
+BROKEN_ROMAN_OCR_RE = re.compile(
+    r"和川(?![\u4e00-\u9fa5])"
+    r"|[I1l|]\s*[，,、]\s*川(?![\u4e00-\u9fa5])"
+    r"|仅\s*[|！!]"
+    r"|仅\s*[I1l|]+\s*[和与及]\s*[|！!\"川]"
+    r"|(?<![A-Za-z0-9\"])\"[.．、]\s*[\u4e00-\u9fa5]"
+    r"|1\s*[，,、]\s*\"(?:\s*[，,、]|$)"
+    r"|\"\s*[，,、]\s*\"(?:\s*$|[，,、])"
+    r"|[I1l|]\s*[，,、和与及]\s*\"(?:\s*$|[，,、和与及])"
+    r"|[|]\s*[1I]|[1I]\s*[|]"
+    r"|(?<![A-Za-z0-9])(?:1I|Il|lI)(?![A-Za-z0-9])"
+    r"|(?<![A-Za-z])l\s*[,，、]\s*I"
+    r"|和\s*[氏皿](?:\s|$)|皿\s*[，,、和与及]|山I"
+    r"|(?:仅\s*)?(?:(?<![A-Za-zI])I[、，,和\s]+I(?![A-Za-zIV])|(?<![A-Za-zI])II[、，,和\s]+II(?![A-Za-zI])|(?<![A-Za-zI])III[、，,和\s]+III(?![A-Za-zI]))"
+)
 BAD_OCR = re.compile(
     r"[𦝁𧑐]|(?<![A-Za-z])(?:[A-D]\s+){3,}|^\s*[.,。，]|"
     r"我困|内斋|沉车|《\s*）|（\s*》|（\s*>|<\s*）|项点|授子|难一|来用|网络交接|奇存器|锴误|通历|解忻|答素|答泰|客案|容案|(?<![\d.])0）|學製|关子|防火墻|"
     r"兆式|沧式|泽码器|朱效|共扯线|微处重器|权俏|哈夫蔓|构燈|鍪|取洪|套浅|篇要|任储|被淡|签案|"
     r"度为[？?]|结点数为\+|不属子|向题|一株高度|177070\d+|9\s*月\+日|诀心|设计这|"
-    r"1/0|1:0|DMLA|\bCPL\b|一义排序树|义排字树|折半在找|排学算法|成用价值|中困人民|宿息中心|关予\s*SQL|特珠|•个|同一半段|唯•地|ACESS|数据\s*衣|"
+    r"1/0|1:0|DMLA|\bDMIL\b|\bCPL\b|一义排序树|义排字树|折半在找|排学算法|成用价值|中困人民|宿息中心|关予\s*SQL|特珠|•个|同一半段|唯•地|ACESS|数据\s*衣|"
+    r"插人|撒销|logzn|链是存储|正确的的是|倾序|之闸|数据除|"
+    r"任惫|nlogan|Enlogn|elog（|停正|选築|事条|终证|得致|上限！最大数|个数力2'|-0\.5x×|浮点数的值为\s*131\.52|尔后。入栈|(?<![A-Za-z0-9])0（[1n]）|O（I\s*ogn）|"
+    r"往岗员|妥件|妥木|份聲|儿素|个效|检素|•种|bnAt|3公t|“］”|-32主|p->next=\$|左。右1|四和\s*IP|仅用于\s*（23）|消总|⅔|二又树|二更树|一標|度为の|2Xn|->(?:left|right|next)-[A-Za-z]|[［\[]i[.,]\s*jl|8IIS|人度|第；列|和力出度|(?<![A-Za-z0-9])(?:1/O|j\.cn)|"
     r"高度加！|对子根节点|建之的规则|之同|dhop|syatem32|cmdexe|ciNsers|Sdni|interner|过聲|數根選熱|酸楣|捕器|帧何隔值|下一眺|数据通倍|延退时间|"
     r"费资料|资贷料|送秒杀|这秒杀|造秒杀|达秒杀|遠秒杀|抄杀|秒余|秒汆|注秒茶|道秒茶|多余技|事业资料|非业资料|罪业资料|业發料|产料下|资料下载|资料下[载报致我杀秋說楼鞍]|"
     r"公众号|公众[多步乡时台行出分片吵等了]|会众多|公们步|第一考试[网区]|diyik|diyih|dirik|giyik|yikaos|yika0sh|kaoshi|kapshi|ka0shi|agsh3|gti\.cn|gsti\.cn|书i\.en|hi\.cn|eyilai|tlai|ilais|ilnis|ilai8|betuCn|1041-Cn|"
@@ -1156,6 +1175,10 @@ def is_clean_candidate(q: dict, subj: str = "") -> bool:
         return False
     if IMG_HINT.search(stem) or BAD_OCR.search(stem) or BAD_OCR.search(exp):
         return False
+    if exp and re.search(r"如下图|如图|见下图|由上图|如上图|左图|右图", exp):
+        return False
+    if BROKEN_ROMAN_OCR_RE.search(stem) or BROKEN_ROMAN_OCR_RE.search(exp):
+        return False
     if exp and (SCRAMBLED_MATH_RE.search(exp) or LEAK_EXP_RE.search(exp)):
         return False
     # Reject unclosed trailing parenthesis or truncated explanation
@@ -1181,6 +1204,9 @@ def is_clean_candidate(q: dict, subj: str = "") -> bool:
         keys = [o["key"] for o in opts]
         if keys != ["A", "B", "C", "D"]:
             return False
+        # Reject options leaked verbatim inside stem (e.g. "...是（）。 A ON B ... C ...")
+        if re.search(r"\sA\s+\S+.*\sB\s+\S+.*\sC\s+\S+", stem):
+            return False
         # Ensure answer letters exist in options, no empty/embedded option labels, no PUA/OCR junk
         for o in opts:
             txt = o["text"]
@@ -1191,7 +1217,9 @@ def is_clean_candidate(q: dict, subj: str = "") -> bool:
                 or SEAL_CHAR_RE.search(txt)
                 or EMBEDDED_OPT_RE.search(txt)
                 or BAD_OCR.search(txt)
-                or txt.strip() in ("枝", "找", "s")
+                or BROKEN_ROMAN_OCR_RE.search(txt)
+                or txt.strip() == o["key"]
+                or txt.strip() in ("枝", "找", "s", "服务")
             ):
                 return False
         for ch in q["answer"]:
@@ -1206,10 +1234,18 @@ def is_clean_candidate(q: dict, subj: str = "") -> bool:
             m = re.search(r"(?:故选|本题选|正确答案[为是]|答案选|因此，?选择)\s*([A-F]{1,6})(?![a-zA-Z0-9、和与及])", exp)
             if m and "".join(sorted(set(m.group(1)))) != q["answer"]:
                 return False
+            # Also catch leaked tail "...，X选项正确" contradicting single-choice answer
+            if qtype == "single":
+                m2 = re.search(r"(?:故|，|,)\s*([A-D])\s*选项正确", exp)
+                if m2 and m2.group(1) != q["answer"]:
+                    return False
     elif qtype == "judge":
         if q["answer"] not in ("√", "×"):
             return False
         if JUDGE_LEAK_RE.search(stem):
+            return False
+        # Reject choice-like stems accidentally parsed as judge (e.g. "...的排序算法是（）。")
+        if re.search(r"(?:是|为|有|指|称为|属于|包括)\s*[（(]\s*[）)]\s*[。.?？]?$", stem.strip()):
             return False
     else:
         return False
@@ -1274,6 +1310,7 @@ CURATED_EXPLANATIONS = {
     "q_95e22411c7": "经典VAX/UNIX 32位虚存地址结构将进程地址空间划分为系统区段、程序区段和控制区段，最高2位表示区段，第9~29位表示页号，最低9位表示页内地址（页大小512B），A、B、C、D均正确。",
     "q_664d642706": "以太网交换机通过检查收到数据帧的源MAC地址及其进入端口来动态构建和更新MAC地址转发表，实现自学习功能，故正确。",
     "q_e18a5496cf": "在向量处理机中，链接（Chaining）技术只能在顺序衔接的向量指令并行集（Convoy）之间进行，将前序向量运算结果直接送入后续向量功能部件以提高流水线并行度，故正确。",
+    "q_a65cd99f42": "边界标识法、伙伴系统和存储紧缩（紧凑）均属于动态存储管理方法；但存储紧缩需要大量移动内存中的已分配分区并重定位指针，系统开销大、速度较慢，D错误，故选ABC。",
 }
 
 
@@ -1493,6 +1530,7 @@ def main():
                 assert not PUA_RE.search(ft), f"PUA char leaked into {cfg['id']} #{q['num']} ({q['id']})"
                 assert not SEAL_CHAR_RE.search(ft), f"Seal char leaked into {cfg['id']} #{q['num']} ({q['id']}): {ft[:80]}"
                 assert not BAD_OCR.search(ft), f"OCR/watermark leaked into {cfg['id']} #{q['num']} ({q['id']}): {ft[:80]}"
+                assert not BROKEN_ROMAN_OCR_RE.search(ft), f"Broken Roman-numeral OCR leaked into {cfg['id']} #{q['num']} ({q['id']}): {ft[:80]}"
             if q["type"] in ("single", "multi"):
                 for o in q["options"]:
                     assert not EMBEDDED_OPT_RE.search(o["text"]), f"Embedded opt in {cfg['id']} #{q['num']} ({q['id']}): {o}"
