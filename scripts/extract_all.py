@@ -2216,6 +2216,20 @@ def main():
     with open(os.path.join(OUT_DIR, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
+    # Re-apply any previously collected incremental web questions so PDF re-extraction never drops them
+    ledger_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web_collected_questions.json")
+    if os.path.exists(ledger_path):
+        try:
+            with open(ledger_path, "r", encoding="utf-8") as lf:
+                ledger_items = json.load(lf)
+            if isinstance(ledger_items, list) and ledger_items:
+                from ingest_web_questions import rebuild_from_ledger
+
+                res = rebuild_from_ledger(data_dir=OUT_DIR, ledger_path=ledger_path)
+                print(f"Re-applied web incremental ledger: +{res.get('reapplied', 0)} questions")
+        except Exception as exc:
+            print(f"Warning: failed to re-apply web incremental ledger: {exc}")
+
     print("\n================ EXTRACTION AUDIT v3 ================")
     print(f"Raw questions extracted:  {len(all_raw_questions)}")
     print(f"Unique questions saved:   {len(final_questions)} (answered: {answered_count})")

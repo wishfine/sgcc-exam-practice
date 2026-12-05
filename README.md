@@ -33,3 +33,21 @@ npm run dev
 npm test
 npm run build
 ```
+
+## 全网定时增量搜集与去重入库
+
+支持每周定时全网搜集国家电网计算机类最新回忆版真题、模拟题、时政热点与行测资料分析题，经严格清洗与跨库去重后独立归入「全网定时增量题库」（不覆盖既有题号与 3 套预测卷）：
+
+```bash
+# 试跑校验与去重（不修改现有分片）
+python3 scripts/ingest_web_questions.py /tmp/candidates.json --dry-run
+
+# 正式增量入库并更新 manifest.json
+python3 scripts/ingest_web_questions.py /tmp/candidates.json --batch-tag $(date +%Y-%m-%d)
+
+# 如重跑了 PDF 全量提取，可幂等回灌已搜集的增量题库台账（extract_all.py 末尾也会自动触发）
+python3 scripts/ingest_web_questions.py --rebuild-only
+```
+
+- 增量台账持久化在 `scripts/web_collected_questions.json`。
+- 每次成功入库新题后，建议运行 `npm test && npm run build` 校验完整性后再推送到 `main`。
