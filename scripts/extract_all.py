@@ -43,6 +43,177 @@ SUBJECT_META = [
     {"id": "aptitude", "name": "一般能力（行测）", "short": "行测能力", "group": "pub", "color": "#4f46e5"},
 ]
 
+# Comprehensive Symbol / Wingdings / MT-Extra PUA (U+F000-U+F8FF) -> Unicode mapping
+PUA_SYMBOL_MAP = {
+    "\uf020": " ",
+    "\uf021": "!",
+    "\uf022": "∀",
+    "\uf023": "#",
+    "\uf024": "∃",
+    "\uf025": "%",
+    "\uf026": "&",
+    "\uf027": "∋",
+    "\uf028": "(",
+    "\uf029": ")",
+    "\uf02a": "*",
+    "\uf02b": "+",
+    "\uf02c": ",",
+    "\uf02d": "−",
+    "\uf02e": ".",
+    "\uf02f": "/",
+    "\uf030": "0",
+    "\uf031": "1",
+    "\uf032": "2",
+    "\uf033": "3",
+    "\uf034": "4",
+    "\uf035": "5",
+    "\uf036": "6",
+    "\uf037": "7",
+    "\uf038": "8",
+    "\uf039": "9",
+    "\uf03a": ":",
+    "\uf03b": ";",
+    "\uf03c": "<",
+    "\uf03d": "=",
+    "\uf03e": ">",
+    "\uf03f": "?",
+    "\uf040": "≅",
+    "\uf041": "Α",
+    "\uf042": "Β",
+    "\uf043": "Χ",
+    "\uf044": "Δ",
+    "\uf045": "Ε",
+    "\uf046": "Φ",
+    "\uf047": "Γ",
+    "\uf048": "Η",
+    "\uf049": "Ι",
+    "\uf04b": "…",  # MT Extra horizontal/centered ellipsis
+    "\uf04c": "…",  # MT Extra lower ellipsis
+    "\uf04d": "Μ",
+    "\uf04e": "Ν",
+    "\uf04f": "Ο",
+    "\uf050": "Π",
+    "\uf051": "Θ",
+    "\uf052": "Ρ",
+    "\uf053": "Σ",
+    "\uf054": "Τ",
+    "\uf055": "Υ",
+    "\uf057": "Ω",
+    "\uf058": "Ξ",
+    "\uf059": "Ψ",
+    "\uf05a": "Ζ",
+    "\uf05b": "[",
+    "\uf05c": "∴",
+    "\uf05d": "]",
+    "\uf05e": "⊥",
+    "\uf05f": "_",
+    "\uf061": "α",
+    "\uf062": "β",
+    "\uf063": "χ",
+    "\uf064": "δ",
+    "\uf065": "ε",
+    "\uf066": "φ",
+    "\uf067": "γ",
+    "\uf068": "η",
+    "\uf069": "ι",
+    "\uf06b": "κ",
+    "\uf06c": "•",  # Wingdings round bullet
+    "\uf06d": "μ",
+    "\uf06e": "•",  # Wingdings square bullet
+    "\uf06f": "ο",
+    "\uf070": "π",
+    "\uf071": "•",  # Wingdings hollow box bullet
+    "\uf072": "ρ",
+    "\uf073": "σ",
+    "\uf074": "τ",
+    "\uf075": "υ",
+    "\uf076": "ϖ",
+    "\uf077": "ω",
+    "\uf078": "ξ",
+    "\uf079": "ψ",
+    "\uf07a": "ζ",
+    "\uf07b": "{",
+    "\uf07c": "|",
+    "\uf07d": "}",
+    "\uf07e": "~",
+    "\uf0a2": "′",
+    "\uf0a3": "≤",
+    "\uf0a4": "/",
+    "\uf0a5": "∞",
+    "\uf0a8": "•",  # Wingdings diamond/square bullet
+    "\uf0ab": "↔",
+    "\uf0ac": "←",
+    "\uf0ad": "↑",
+    "\uf0ae": "→",
+    "\uf0af": "↓",
+    "\uf0b0": "°",
+    "\uf0b1": "±",
+    "\uf0b2": "•",  # Wingdings bullet
+    "\uf0b3": "≥",
+    "\uf0b4": "×",
+    "\uf0b5": "∝",
+    "\uf0b6": "∂",
+    "\uf0b7": "•",
+    "\uf0b8": "÷",
+    "\uf0b9": "≠",
+    "\uf0ba": "≡",
+    "\uf0bb": "≈",
+    "\uf0bc": "…",
+    "\uf0c5": "⊕",
+    "\uf0c6": "∅",
+    "\uf0c7": "∩",
+    "\uf0c8": "∪",
+    "\uf0c9": "⊃",
+    "\uf0ca": "⊇",
+    "\uf0cb": "⊄",
+    "\uf0cc": "⊂",
+    "\uf0cd": "⊆",
+    "\uf0ce": "∈",
+    "\uf0cf": "∉",
+    "\uf0d0": "∠",
+    "\uf0d1": "∇",
+    "\uf0d5": "∏",
+    "\uf0d6": "√",
+    "\uf0d7": "·",
+    "\uf0d8": "¬",
+    "\uf0d9": "∧",
+    "\uf0da": "∨",
+    "\uf0db": "⇔",
+    "\uf0dc": "⇐",
+    "\uf0dd": "⇑",
+    "\uf0de": "⇒",
+    "\uf0df": "⇓",
+    "\uf0e1": "−",
+    "\uf0e5": "∑",
+    "\uf0e9": "⌈",
+    "\uf0ea": "",
+    "\uf0eb": "⌊",
+    "\uf0f2": "∫",
+    "\uf0f9": "⌉",
+    "\uf0fa": "",
+    "\uf0fb": "⌋",
+    "\uf0fc": "✓",  # Wingdings checkmark bullet
+    "\uf0ff": "•",  # Wingdings section bullet
+}
+PUA_TRANS = str.maketrans(PUA_SYMBOL_MAP)
+
+
+def normalize_pua_symbols(text: str) -> str:
+    if not text or not re.search(r"[\uf000-\uf8ff]", text):
+        return text
+    # Multi-glyph Symbol/MathType sequences first
+    text = text.replace("\uf077\uf076", "⋈")  # Relational algebra natural join
+    text = re.sub(r"[\uf0ec-\uf0ef]+(?:\s*[\uf0ec-\uf0ef]+)*", "{", text)
+    text = re.sub(r"[\uf0e6-\uf0e8]+(?:\s*[\uf0e6-\uf0e8]+)*", "(", text)
+    text = re.sub(r"[\uf0f6-\uf0f8]+(?:\s*[\uf0f6-\uf0f8]+)*", ")", text)
+    text = re.sub(r"\uf0fa\s*\uf0f9|\uf0f9\s*\uf0fa", "⌉", text)
+    text = re.sub(r"\uf0ea\s*\uf0e9|\uf0e9\s*\uf0ea", "⌈", text)
+    text = text.translate(PUA_TRANS)
+    # Strip any remaining unmapped PUA codepoints cleanly
+    text = re.sub(r"[\uf000-\uf8ff]", "", text)
+    return text
+
+
 WATERMARK_PATTERNS = [
     r"严正声明[:：].*",
     r"在淘宝天猫和京东等平台购买本资料.*",
@@ -51,9 +222,12 @@ WATERMARK_PATTERNS = [
     r"拿更多真题.*",
     r"快加微信公众号.*",
     r"获取更多权威大学生招聘.*",
+    r"查询本资料正版授权[，,]?\s*请咨询微信号[：:]?\s*(?:国家版权局版权注册)?\s*(?:第\s*\d+\s*页)?",
+    r"国家版权局版权注册\s*(?:第\s*\d+\s*页)?",
     r"国家版权局注册.*",
     r"版权所有\s*翻印必究.*",
     r"盗用必究",
+    r"中公教育学员专用资料\s*\d*",
     r"中公[·•]?国企.*",
     r"中公金融人.*",
     r"师说教育集团.*",
@@ -62,16 +236,12 @@ WATERMARK_PATTERNS = [
     r"内部资料\s*免费交流.*",
     r"免费交流\s*\d*",
     r"报名专线.*",
-    r"[免兔鬼兌兜免費][費费资货]料\s*[qQ9a]{1,2}\s*[群样#].*",
+    r"[免兔鬼兌兜免費][費费资货贷]料\s*[qQ9a]{1,2}\s*[群样#].*",
     r"[，,；;！!]?\s*关注免费领密卷.*",
     r"时政通网.*",
     r"[！!]?\s*获取最新资料.*",
     r"手机\s*qq.*入群.*",
-    r"第一考试网.*diyikaoshi.*",
-    r"[a-zA-Z0-9.\s]*diyikaoshi\.cn.*",
-    r"公考事业资料.*",
-    r"折试.*diyikaoshi.*",
-    r"关注\s*公众号\s*teyilai.*",
+    r"——?大学生求职考试中心/微信平台教学团队编录——?",
     r"【大学生求职考试网/微信平台】.*",
     r"银行农信社群[:：].*",
     r"国家电网南网群[:：].*",
@@ -79,18 +249,34 @@ WATERMARK_PATTERNS = [
     r"公务员招考群[:：].*",
     r"国企招考群[:：].*",
     r"加?【(?:官方客服|宜方空明).*?",
+    r"1?宜方空明\d*",
     r"微信[12]?\s*[:：.．]\s*(?:cnto[pn]\d+|a[a-z0-9]{4,}|ano\s*1\s*a[a-z0-9]+)(?:\s+[a-zA-Z0-9.]{3,})*",
     r"微信[12]?\s*[:：.．]?\s*(?:cnto[pn]\d+|aznznogoa\S*)",
     r"too\s*1\s*aznznogoa.*",
     r"aznznogoa\S*(?:\s+\S{3,15})*",
     r"1ncE[e6]177\S*",
     r"(?:\$\d+\s+)?(?:\d\s+)?\d{6,10}\s+\d{6,10}\s*微信\s*\d*[.．:：]?",
+    r"1770709209\s*716561772",
     r"微信\s*[12]\s*[.．:：]?(?:\s|$)",
-    r"(?:[免兔鬼兌兜免費][費费资货]?料?\s*)?[qQ9]{1,2}\s*[群样#](?:\s*[免兔鬼兌兜免費])?",
+    r"(?:[免兔鬼兌兜免費][費费资货贷]?料?\s*)?[qQ9]{1,2}\s*[群样#](?:\s*[免兔鬼兌兜免費])?",
     r"iqzksw",
     r"cnto[pn][456]00",
     r"470709898|1165617788|170709909|1165617799",
-    r"宕士定則",
+    r"宕士定則|容吉安旺",
+    # 2021 电网1000题 & 学霸笔记 footer & diagonal OCR watermark fragments (non-greedy so adjacent options survive!)
+    r"(?:[免兔鬼兌兜免費]\s*(?:[qQ9a]{1,2}\s*群\s*)?[兔兜化]?\s*[費费资货贷贵]资?料|[費费资贷贵]资料)(?:\s*[免兔鬼兌兜免費]?\s*[兔兜化]?\s*[費费资货贷贵]资?料)*",
+    r"(?:第[一1•·全\-]?[考条]?[试区I]?\s*)?(?:w{1,3}[.,，]?\s*)?(?:d[iy][ry]?i[kh][aeg]?[o0na][sc]?[ht]?[is1f]{0,3}|giyikgoshs|diyikanshi|diyikaashi|diyihas书i|yikaos\w*|agsh3|ika0y|betuCn|1041-Cn|aaedisjhaosti)(?:\s*[.,，]?\s*(?:c[ni]|en|Ln|ci|BK))?[;；]?(?:\s*最[全企个合])?",
+    r"第[一1]考试网[^\n]{0,40}?(?=A\.|B\.|C\.|D\.|$)",
+    r"第[-•·]?考试\s*[kK]?\s*(?:na|wa)\s*(?:鼓仓|敏食)?",
+    r"折试[^\n]{0,20}?diyikaoshi[^\n]{0,20}",
+    r"[，,。.;；“”]*\s*(?:最[全企个合]?|被个|旅代|政企|設合|全盆该|小将|敏食|乾个)?[公全会金分影小][考卷当艺港营将类盆个享]?[事非其甚黑山永播罪基]?[业系食北帐]?[资發产经路鹽][料科中]下?[载报致我杀秋說楼鞍]?[，,。.;；“”]*",
+    r"[，,。.;；“”]*\s*(?:最[全企个合]?|～)?[公全会金分影小][考卷当艺港营将类盆][事非其甚黑山][业]?[资發产]料[门，,。.;；]*",
+    r"[，,。.;；“”]*\s*(?:海产料下载|事业资料下载|公考事业资料|公考罪业资料下载|公潔專业资\d*|永业食和刚|分营业业资料下我?|podl资料下载|w资料下鞍|敏食公考事帐鹽中载|惠业發料下報|经靠业资料下载|考事业發料下報|果你资料下载|算资料下载|少杀技巧|杀技上|还维汤作业资料子现[。.]?\s*资症分众站|LeyilGus|這秒余改問|界杀技巧第一-考试网)[，,。.;；“”]*",
+    r"kaosHCh-?叔全会老|第[-•·]考试\b",
+    r"[，,。.;；“”]*\s*(?:[关英次火]?[注法非汁]\s*[&]?\s*)?(?:(?:公众|会众|公们)[号多步乡时台行出”\"]?\s*)?(?:(?:[tLl1I][ecosa]?y?|Les\s*t|Ley\s*|tes\s*|tos\s*|c)[i1l][ln]?a[i1][s85a]?|Leyilnis|Ley\s*Puis|eyilai\d*|te\s*1ni8|1C1ni8|tesiini区?|Ley465i8|Jsiain|cy2a08|tos\s*iai8)(?:\s*[送这這道造达遠]?[秒抄動多]?[杀余系汆不]?[技校投][巧卫上防工吗門的口]?[，,。.;；9]?)?",
+    r"[，,。.;；“”]*\s*(?:[送这這道造达遠][秒抄動多][杀余系汆不]?[技校投][巧卫上防工吗門的口]?|这和系技防|送秒杀技巧|付杀技口[！!]?|这种余提出|示技的)[，,。.;；9]?",
+    r"[，,。.;；“”]*\s*(?:[关英次火]?[注法非汁]\s*)?(?:公众[多步乡时台行出”\"]|公众\s*10s|会众多|公们步|众号\s*\S{0,12})",
+    r"[，,。.;；“”]*\s*关注\s*公众号\s*(?:[a-zA-Z0-9_]{3,16})?",
     r"[>＞]?[小企合若][将公装]?[置理]?[业事业]{1,2}资料\s*$",
     r"企公置理业资料.*",
     r"合公装事业资料.*",
@@ -114,16 +300,21 @@ def load_ocr_cache():
 def strip_inline_watermarks(s: str) -> str:
     if not s:
         return s
-    s = WM_RE.sub("", s)
+    s = normalize_pua_symbols(s)
+    # Run twice in case nested watermark fragments reveal an outer fragment
+    s = WM_RE.sub(" ", s)
+    s = WM_RE.sub(" ", s)
     # Strip trailing/inline garbled OCR wechat/qq artifacts
     s = re.sub(r"\s*微信\s*\d?\s*[:：.．]?\s*[a-zA-Z0-9]{4,}(?:\s+[a-zA-Z0-9.]{3,})*", "", s)
     s = re.sub(r"\s*微信\s*[12]\s*[.．:：]?", "", s)
-    s = re.sub(r"\s*(?:免费交流|免费资料|qq群|q9群|QQ群)\s*\d*\s*", " ", s, flags=re.IGNORECASE)
+    s = re.sub(r"\s*(?:免费交流|免费资料|费资料|qq群|q9群|QQ群)\s*\d*\s*", " ", s, flags=re.IGNORECASE)
+    s = re.sub(r"\s*(?:業器betuCn該什|最个人穷志|的\^非悉处理|第\^兵頭|年\s*$|ano\s*1\s*$)", " ", s)
     s = re.sub(r"\s*[鬼兔兌兜]\s*$", "", s)
     return re.sub(r"\s+", " ", s).strip()
 
 
 def clean_text(raw: str, is_ocr: bool = False) -> str:
+    raw = normalize_pua_symbols(raw)
     lines = raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     out = []
     for ln in lines:
@@ -131,7 +322,9 @@ def clean_text(raw: str, is_ocr: bool = False) -> str:
         if not s:
             continue
         if WM_RE.search(s):
-            cleaned = WM_RE.sub("", s).strip()
+            cleaned = WM_RE.sub(" ", s)
+            cleaned = WM_RE.sub(" ", cleaned)
+            cleaned = re.sub(r"\s+", " ", cleaned).strip()
             if len(cleaned) < 2:
                 continue
             s = cleaned
@@ -145,11 +338,11 @@ def clean_text(raw: str, is_ocr: bool = False) -> str:
         )
         if is_ocr:
             # Normalize common OCR typos in headers & brackets
-            s = re.sub(r"[【\[1]([答客容][案素泰])[】\]]", "【答案】", s)
+            s = re.sub(r"[【\[1]([答客容签][案素泰])[】\]]", "【答案】", s)
             s = re.sub(r"解忻", "解析", s)
             s = s.replace("判断題", "判断题").replace("单选題", "单选题").replace("多选題", "多选题").replace("分析題", "分析题")
             s = re.sub(r"二[、,，]\s*专业\s*断[题題]", "二、专业判断题", s)
-            s = re.sub(r"A\s*[.．、]?\s*正确\s*B\s*[.．、]?\s*错误", "A. 正确\nB. 错误", s)
+            s = re.sub(r"[A4]\s*[.．、]?\s*正确[.．、;；，,\s]*B\s*[.．、]?\s*错误", "A. 正确\nB. 错误", s)
         out.append(s)
     return "\n".join(out)
 
@@ -167,6 +360,10 @@ def read_pdf_text_pdfium(full_path: str) -> str:
     return "\n".join((p.extract_text() or "") for p in r.pages)
 
 
+def is_ocr_source(rel_path: str, ocr_cache: dict) -> bool:
+    return rel_path in ocr_cache or "2021年电网1000题" in rel_path
+
+
 def read_doc_text(rel_path: str, ocr_cache: dict) -> str:
     if rel_path in ocr_cache:
         return clean_text("\n".join(ocr_cache[rel_path]), is_ocr=True)
@@ -174,7 +371,7 @@ def read_doc_text(rel_path: str, ocr_cache: dict) -> str:
     ext = os.path.splitext(rel_path)[1].lower()
     if ext == ".pdf":
         raw = read_pdf_text_pdfium(full)
-        return clean_text(raw, is_ocr=False)
+        return clean_text(raw, is_ocr=("2021年电网1000题" in rel_path))
     elif ext in (".doc", ".docx"):
         raw = subprocess.check_output(["textutil", "-convert", "txt", "-stdout", full]).decode("utf-8", errors="replace")
         return clean_text(raw, is_ocr=False)
@@ -192,63 +389,118 @@ SUBJECT_KEYWORDS = {
         "国家电网有限公司", "电力体制", "电网规划", "供给侧改革", "国有企业", "改革开放", "党史", "马克思",
     ],
     "ds": [
-        "二叉树", "链表", "栈", "队列", "哈希", "散列表", "时间复杂度", "空间复杂度", "排序", "快速排序",
-        "归并排序", "堆排序", "冒泡排序", "插入排序", "希尔排序", "拓扑排序", "最短路径", "Dijkstra",
-        "最小生成树", "Prim", "Kruskal", "哈夫曼", "赫夫曼", "邻接矩阵", "邻接表", "广度优先", "深度优先",
-        "BFS", "DFS", "线性表", "顺序表", "循环链表", "循环队列", "广义表", "B树", "B+树", "平衡二叉树",
-        "AVL", "红黑树", "二叉排序树", "折半查找", "二分查找", "KMP", "稀疏矩阵", "森林", "叶子结点", "叶节点",
-        "中序遍历", "先序遍历", "后序遍历", "层次遍历", "线索二叉树", "出栈", "入栈", "连通图", "逻辑结构",
-        "存储结构", "数据结构", "关键路径", "最小堆", "最大堆", "完全二叉树", "满二叉树", "数组", "串",
+        "二叉树", "三叉树", "哈夫曼", "赫夫曼", "链表", "栈", "队列", "哈希", "散列表", "时间复杂度", "空间复杂度",
+        "排序", "快速排序", "归并排序", "堆排序", "冒泡排序", "插入排序", "希尔排序", "拓扑排序", "最短路径",
+        "Dijkstra", "最小生成树", "Prim", "Kruskal", "邻接矩阵", "邻接表", "广度优先", "深度优先", "BFS", "DFS",
+        "线性表", "顺序表", "循环链表", "循环队列", "广义表", "B树", "B 树", "B-树", "B+树", "平衡二叉树", "AVL",
+        "红黑树", "二叉排序树", "折半查找", "二分查找", "KMP", "稀疏矩阵", "森林", "叶子结点", "叶结点", "叶节点",
+        "中序遍历", "先序遍历", "后序遍历", "层次遍历", "线索二叉树", "出栈", "入栈", "连通图", "AOE", "AOV",
+        "带权路径", "树的度", "逻辑结构", "存储结构", "数据结构", "关键路径", "最小堆", "最大堆", "完全二叉树",
+        "满二叉树", "数组", "字符串", "子串", "空串", "模式匹配", "BF算法",
     ],
     "net": [
-        "TCP", "UDP", "IP", "HTTP", "HTTPS", "DNS", "DHCP", "ARP", "RARP", "ICMP", "IGMP", "OSPF", "RIP",
-        "BGP", "FTP", "SMTP", "POP3", "IMAP", "SNMP", "SSH", "Telnet", "VLAN", "NAT", "PAT", "CIDR",
+        "计算机网络", "TCP", "UDP", "IP", "HTTP", "HTTPS", "DNS", "DHCP", "ARP", "RARP", "ICMP", "IGMP", "OSPF",
+        "RIP", "BGP", "FTP", "SMTP", "POP3", "IMAP", "SNMP", "SSH", "Telnet", "VLAN", "NAT", "PAT", "CIDR",
         "子网掩码", "路由", "交换机", "网桥", "集线器", "中继器", "网卡", "物理层", "数据链路层", "网络层",
         "传输层", "应用层", "会话层", "表示层", "OSI", "CSMA/CD", "CSMA/CA", "滑动窗口", "拥塞控制",
         "流量控制", "三次握手", "四次挥手", "端口号", "MAC地址", "以太网", "局域网", "广域网", "防火墙",
-        "加密", "公钥", "私钥", "数字签名", "RSA", "AES", "DES", "VPN", "IPv4", "IPv6", "后退N帧", "GBN",
-        "选择重传", "曼彻斯特", "香农", "奈奎斯特", "信道容量", "报文", "分组交换", "电路交换", "无线局域网",
-        "802.11", "netstat", "tracert", "ping", "MIME", "子网", "光纤", "双绞线", "因特网", "互联网",
-        "协议", "报文段", "网关", "代理服务器", "IP地址", "域名", "URL", "WWW", "HTML",
+        "网络安全", "网络钓鱼", "数字证书", "邮件服务器", "信息认证", "网络出口", "网络系统", "加密", "公钥",
+        "私钥", "数字签名", "RSA", "AES", "DES", "VPN", "IPv4", "IPv6", "后退N帧", "GBN", "选择重传",
+        "曼彻斯特", "香农", "奈奎斯特", "信道容量", "报文", "分组交换", "电路交换", "无线局域网", "802.11",
+        "netstat", "tracert", "ping", "MIME", "子网", "光纤", "双绞线", "因特网", "互联网", "协议",
+        "报文段", "网关", "代理服务器", "IP地址", "域名", "URL", "WWW", "HTML",
     ],
     "os": [
         "进程", "线程", "死锁", "临界区", "临界资源", "信号量", "PV操作", "管程", "调度算法", "先来先服务",
         "短作业优先", "时间片轮转", "最高响应比", "多级反馈队列", "银行家算法", "虚拟存储", "虚拟内存",
         "分页", "分段", "段页式", "页面置换", "LRU", "FIFO", "OPT", "缺页", "抖动", "快表", "TLB", "页表",
-        "文件系统", "索引节点", "inode", "磁盘调度", "电梯算法", "SCAN", "FCFS", "SSTF", "SPOOLing",
-        "假脱机", "设备管理", "缓冲", "通道", "系统调用", "原语", "PCB", "作业", "批处理", "分时",
-        "实时操作系统", "并发", "互斥", "同步", "内存碎片", "首次适应", "最佳适应", "操作系统", "Linux",
-        "UNIX", "Windows", "目录文件", "特权指令", "用户态", "核心态", "内核态", "中断处理", "原语",
+        "可变式分区", "分区分配", "空白区", "存储管理", "内存管理", "多道程序", "文件系统", "索引节点", "inode",
+        "磁盘调度", "电梯算法", "SCAN", "FCFS", "SSTF", "SPOOLing", "假脱机", "设备管理", "缓冲", "通道",
+        "系统调用", "原语", "PCB", "进程控制块", "作业", "批处理", "分时", "实时操作系统", "并发", "互斥",
+        "同步", "内存碎片", "首次适应", "最佳适应", "操作系统", "Linux", "UNIX", "Windows", "目录文件",
+        "特权指令", "用户态", "核心态", "内核态", "中断处理",
     ],
     "coa": [
-        "CPU", "Cache", "高速缓存", "主存", "辅存", "ROM", "RAM", "SRAM", "DRAM", "EPROM", "闪存", "补码", "原码",
-        "反码", "移码", "浮点数", "IEEE754", "定点数", "溢出", "ALU", "运算器", "控制器", "微程序", "硬布线",
-        "组合逻辑", "指令系统", "寻址方式", "直接寻址", "间接寻址", "相对寻址", "变址寻址", "RISC", "CISC",
-        "流水线", "吞吐率", "加速比", "总线", "PCI", "DMA", "程序查询", "时钟周期", "机器周期", "指令周期",
-        "主频", "CPI", "MIPS", "MFLOPS", "字长", "机器字长", "存储字长", "全相联", "直接映射", "组相联",
-        "写回法", "写直达", "海明码", "奇偶校验", "CRC", "交叉存储器", "中断向量", "寄存器", "程序计数器",
-        "PC", "IR", "MAR", "MDR", "PSW", "冯·诺依曼", "多核", "GPU", "二进制", "十六进制", "八进制",
+        "CPU", "Cache", "高速缓存", "主存", "主存容量", "存储容量", "辅存", "ROM", "RAM", "SRAM", "DRAM",
+        "EPROM", "闪存", "补码", "原码", "反码", "移码", "8421", "BCD码", "浮点数", "IEEE754", "定点数",
+        "溢出", "ALU", "运算器", "控制器", "微程序", "微指令", "硬布线", "组合逻辑", "指令系统", "寻址方式",
+        "直接寻址", "间接寻址", "相对寻址", "变址寻址", "RISC", "CISC", "流水线", "吞吐率", "加速比", "总线",
+        "串行总线", "并行总线", "系统总线", "地址线", "数据线", "控制线", "按字节编址", "PCI", "DMA",
+        "程序查询", "时钟周期", "机器周期", "指令周期", "主频", "CPI", "MIPS", "MFLOPS", "字长", "机器字长",
+        "存储字长", "全相联", "直接映射", "组相联", "写回法", "写直达", "海明码", "奇偶校验", "CRC",
+        "交叉存储器", "中断向量", "寄存器", "程序计数器", "PC", "IR", "MAR", "MDR", "PSW", "冯·诺依曼",
+        "多核", "双核", "GPU", "磁盘驱动器", "寻道时间", "扇区", "打印机", "二进制", "十六进制", "八进制",
         "机器语言", "汇编语言", "编译程序", "解释程序", "源程序", "声卡", "显卡", "硬盘", "内存", "外存",
         "ASCII", "汉字内码", "字节", "字形码",
     ],
     "db": [
-        "数据库", "DBMS", "SQL", "SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "GRANT",
-        "REVOKE", "COMMIT", "ROLLBACK", "WHERE", "GROUP BY", "HAVING", "JOIN", "关系模式", "关系代数",
-        "自然连接", "等值连接", "笛卡尔积", "投影", "范式", "1NF", "2NF", "3NF", "BCNF", "函数依赖",
-        "传递依赖", "候选码", "主码", "外码", "主键", "外键", "实体完整性", "参照完整性", "用户定义完整性",
-        "三级模式", "外模式", "内模式", "概念模式", "视图", "索引", "触发器", "存储过程", "事务", "ACID",
-        "原子性", "一致性", "隔离性", "持久性", "并发控制", "封锁", "两段锁", "2PL", "排他锁", "共享锁",
-        "脏读", "不可重复读", "幻读", "丢失修改", "日志文件", "检查点", "E-R图", "ER图", "数据独立性", "数据冗余",
+        "数据库", "数据库系统", "关系数据库", "关系模型", "DBMS", "SQL", "DDL", "DML", "DCL", "SELECT", "INSERT",
+        "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "GRANT", "REVOKE", "COMMIT", "ROLLBACK", "WHERE",
+        "GROUP BY", "HAVING", "JOIN", "关系模式", "关系代数", "自然连接", "等值连接", "笛卡尔积", "投影",
+        "范式", "1NF", "2NF", "3NF", "BCNF", "函数依赖", "传递依赖", "候选码", "主码", "外码", "主键", "外键",
+        "完整性约束", "实体完整性", "参照完整性", "用户定义完整性", "三级模式", "外模式", "内模式", "概念模式",
+        "概念结构设计", "子模式", "数据字典", "视图", "索引", "触发器", "存储过程", "事务", "ACID", "原子性",
+        "一致性", "隔离性", "持久性", "并发控制", "封锁", "封锁协议", "两段锁", "2PL", "排他锁", "共享锁",
+        "脏读", "不可重复读", "幻读", "丢失修改", "系统故障", "介质故障", "事务故障", "日志文件", "检查点",
+        "E-R图", "ER图", "实体型", "实体集", "查询语句", "选择查询", "二维表", "数据独立性", "数据冗余",
         "数据模型", "元组", "属性", "Access", "FoxPro", "增量备份", "完全备份",
     ],
     "newtech": [
         "云计算", "虚拟化", "IaaS", "PaaS", "SaaS", "大数据", "Hadoop", "HDFS", "MapReduce", "Spark",
-        "Hive", "HBase", "NoSQL", "物联网", "IoT", "RFID", "传感器", "ZigBee", "MQTT", "边缘计算", "5G",
-        "人工智能", "机器学习", "深度学习", "神经网络", "CNN", "RNN", "Transformer", "大模型", "自然语言处理",
-        "聚类", "支持向量机", "SVM", "决策树", "区块链", "共识机制", "分布式文件系统", "分布式数据库", "CAP",
-        "微服务", "Docker", "Kubernetes", "数据挖掘", "数据预处理", "软件工程", "软件生命周期", "瀑布模型",
-        "敏捷开发", "面向对象", "UML", "黑盒测试", "白盒测试", "内聚", "耦合", "CMMI", "数字孪生", "车联网",
-        "泛在电力物联网", "指纹识别", "信息安全", "病毒", "木马", "蠕虫",
+        "Hive", "HBase", "NoSQL", "物联网", "IoT", "RFID", "射频", "有源标签", "条形码", "传感器", "ZigBee",
+        "MQTT", "边缘计算", "5G", "泛在网", "感知中国", "人工智能", "机器学习", "深度学习", "神经网络", "CNN",
+        "RNN", "Transformer", "大模型", "自然语言处理", "聚类", "支持向量机", "SVM", "决策树", "区块链",
+        "共识机制", "分布式文件系统", "分布式数据库", "CAP", "微服务", "Docker", "Kubernetes", "数据挖掘",
+        "数据预处理", "软件工程", "软件生命周期", "瀑布模型", "敏捷开发", "面向对象", "UML", "黑盒测试",
+        "白盒测试", "确认测试", "配置管理", "内聚", "耦合", "CMMI", "数字孪生", "车联网", "泛在电力物联网",
+        "生物识别", "指纹识别", "信息安全", "病毒", "木马", "蠕虫",
+    ],
+}
+
+# Unambiguous domain anchors used to catch CS cross-subject misclassifications even in single-subject files
+STRONG_CS_ANCHORS = {
+    "db": [
+        "数据库", "数据库系统", "关系数据库", "关系模型", "DBMS", "SQL", "DDL", "DML", "DCL", "概念模式", "外模式",
+        "内模式", "三级模式", "子模式", "关系模式", "关系代数", "范式", "1NF", "2NF", "3NF", "BCNF", "函数依赖",
+        "传递依赖", "数据独立性", "候选码", "主码", "外码", "参照完整性", "实体完整性", "完整性约束", "概念结构设计",
+        "E-R图", "ER图", "两段锁", "脏读", "不可重复读", "幻读", "事务日志", "自然连接", "笛卡尔积",
+        "查询语句", "选择查询", "实体型", "实体集",
+    ],
+    "coa": [
+        "串行总线", "并行总线", "系统总线", "地址总线", "数据总线", "控制总线", "主存容量", "存储容量", "Cache",
+        "高速缓存", "补码", "原码", "反码", "移码", "8421", "BCD码", "IEEE754", "浮点数", "流水线", "微程序",
+        "微指令", "硬布线", "指令周期", "机器周期", "时钟周期", "寻址方式", "直接映射", "组相联", "全相联",
+        "写回法", "写直达", "海明码", "奇偶校验", "DMA", "RISC", "CISC", "ALU", "程序计数器", "MAR", "MDR",
+        "冯·诺依曼", "机器字长", "存储字长", "交叉存储器", "SRAM", "DRAM", "EPROM", "按字节编址",
+        "磁盘驱动器", "双核", "多核", "寻道时间",
+    ],
+    "net": [
+        "计算机网络", "TCP", "UDP", "IP地址", "子网掩码", "CIDR", "OSPF", "RIP", "BGP", "ARP", "ICMP", "DNS",
+        "DHCP", "HTTP", "HTTPS", "SMTP", "FTP", "POP3", "SNMP", "VLAN", "NAT", "CSMA/CD", "CSMA/CA", "MAC地址",
+        "物理层", "数据链路层", "网络层", "传输层", "应用层", "OSI", "三次握手", "四次挥手", "滑动窗口",
+        "拥塞控制", "路由器", "交换机", "网桥", "集线器", "以太网", "局域网", "广域网", "奈奎斯特", "香农",
+        "曼彻斯特", "IPv4", "IPv6", "分组交换", "电路交换", "网络安全", "数字证书", "邮件服务器", "网络钓鱼",
+    ],
+    "os": [
+        "死锁", "银行家算法", "临界区", "信号量", "PV操作", "管程", "时间片轮转", "最高响应比", "多级反馈队列",
+        "短作业优先", "先来先服务", "页面置换", "LRU", "缺页", "抖动", "页表", "快表", "TLB", "段页式",
+        "虚拟内存", "虚拟存储", "磁盘调度", "电梯算法", "SPOOLing", "假脱机", "PCB", "进程控制块",
+        "系统调用", "特权指令", "用户态", "核心态", "内核态", "多进程", "进程调度", "操作系统",
+        "内存管理", "多道程序", "可变式分区", "分区分配", "存储管理",
+    ],
+    "ds": [
+        "二叉树", "三叉树", "哈夫曼", "赫夫曼", "链表", "循环链表", "双向链表", "顺序表", "线性表", "循环队列",
+        "出栈", "入栈", "栈", "队列", "广义表", "邻接矩阵", "邻接表", "拓扑排序", "关键路径", "AOE", "AOV",
+        "最小生成树", "Prim", "Kruskal", "Dijkstra", "最短路径", "深度优先", "广度优先", "DFS", "BFS",
+        "快速排序", "归并排序", "堆排序", "冒泡排序", "希尔排序", "插入排序", "折半查找", "二分查找",
+        "散列表", "哈希表", "B树", "B 树", "B-树", "B+树", "平衡二叉树", "AVL", "线索二叉树", "稀疏矩阵",
+        "中序遍历", "先序遍历", "后序遍历", "时间复杂度", "空间复杂度", "KMP", "二叉排序树", "数据结构",
+    ],
+    "newtech": [
+        "云计算", "IaaS", "PaaS", "SaaS", "大数据", "Hadoop", "HDFS", "MapReduce", "Spark", "Hive", "HBase",
+        "NoSQL", "物联网", "RFID", "射频", "ZigBee", "MQTT", "边缘计算", "区块链", "机器学习", "深度学习",
+        "神经网络", "人工智能", "数据挖掘", "数字孪生", "微服务", "Docker", "Kubernetes", "车联网",
+        "泛在电力物联网", "虚拟化", "CAP定理", "确认测试", "生物识别", "配置管理",
     ],
 }
 
@@ -259,36 +511,65 @@ APT_CLUES = [
     "牌照号码", "工程队", "水田", "排列组合", "成语", "文段", "类比推理", "定义判断", "逻辑判断",
     "车牌", "相遇", "行程", "利润", "成本", "售价", "折扣", "人数", "年龄", "几何", "三角形", "正方形",
     "： ", "填入括号", "以下哪项如果为真", "最能质疑", "最能支持", "最能解释", "可以推出", "无法推出",
+    "商标申请量", "省份", "排名前", "国家或地区", "平均每", "同比增长", "环比增长",
 ]
 
 
-def infer_subject(text: str, default: str = "aptitude") -> str:
-    # Check strong aptitude clues first when text looks like verbal/logic/math reasoning
-    apt_hits = sum(1 for c in APT_CLUES if c in text)
-    if apt_hits >= 2:
-        return "aptitude"
-
+def _score_keywords(text: str, kw_map: dict, weight: int) -> Counter:
     scores = Counter()
+    if not text:
+        return scores
     low = text.lower()
-    for subj, kws in SUBJECT_KEYWORDS.items():
+    for subj, kws in kw_map.items():
         for kw in kws:
             if kw.isascii():
                 if len(kw) <= 3:
                     if re.search(r"(?<![a-zA-Z0-9])" + re.escape(kw.lower()) + r"(?![a-zA-Z0-9])", low):
-                        scores[subj] += 2
+                        scores[subj] += weight
                 else:
                     if kw.lower() in low:
-                        scores[subj] += 2
+                        scores[subj] += weight
             else:
                 if kw in text:
-                    scores[subj] += 2
+                    scores[subj] += weight
+    return scores
+
+
+def infer_subject(stem: str, default: str = "aptitude", opts_text: str = "") -> str:
+    combined = f"{stem} {opts_text}".strip()
+    # Check strong aptitude clues first when text looks like verbal/logic/math reasoning
+    apt_hits = sum(1 for c in APT_CLUES if c in combined)
+    if apt_hits >= 2:
+        return "aptitude"
+
+    # Weight stem matches higher (+3) than option matches (+1) so explicit stem domain wins
+    scores = _score_keywords(stem, SUBJECT_KEYWORDS, 3)
+    if opts_text:
+        scores.update(_score_keywords(opts_text, SUBJECT_KEYWORDS, 1))
     if scores:
         best, val = scores.most_common(1)[0]
         if val >= 2:
             return best
-    if apt_hits >= 1 or re.search(r"^[\u4e00-\u9fa5]{2,5}[：:]\s*[\u4e00-\u9fa5]{2,5}$", text.strip()):
+    if apt_hits >= 1 or re.search(r"^[\u4e00-\u9fa5]{2,5}[：:]\s*[\u4e00-\u9fa5]{2,5}$", stem.strip()):
         return "aptitude"
     return default
+
+
+def reconcile_cs_subject(subj: str, stem: str, opts_text: str = "") -> str:
+    """Fix clear cross-subject misclassifications among the 6 CS professional subjects."""
+    if subj not in STRONG_CS_ANCHORS:
+        return subj
+    stem_scores = _score_keywords(stem, STRONG_CS_ANCHORS, 2)
+    opt_scores = _score_keywords(opts_text, STRONG_CS_ANCHORS, 1)
+    total = stem_scores + opt_scores
+    if not total:
+        return subj
+    top_s, top_v = total.most_common(1)[0]
+    cur_v = total.get(subj, 0)
+    # Re-tag if assigned subject has 0 anchor hits and another CS subject has strong stem/combined signal
+    if top_s != subj and cur_v == 0 and (stem_scores.get(top_s, 0) >= 2 or top_v >= 2):
+        return top_s
+    return subj
 
 
 def normalize_answer(ans_raw: str, qtype: str = "") -> str:
@@ -310,14 +591,28 @@ def normalize_answer(ans_raw: str, qtype: str = "") -> str:
     return ""
 
 
+EMBEDDED_OPT_RE = re.compile(r"(?:\s|^)[A-F][.、．：:]\s*\S")
+LEAKED_NEXT_Q_RE = re.compile(
+    r"(?:\s+(?:第|年|[SsTt%])?\d{1,3}(?:\.\d{1,2})?[、.．\-:：]\s*(?:[\u4e00-\u9fa5A-Za-z（(]|$)"
+    r"|\s+第[A-Za-z0-9]{1,3}[.、．时：:]\s*\S"
+    r"|\s+\d{1,3}\s+[\u4e00-\u9fa5（(][^A-F]{4,}(?:[（(]\s*[A-F]?\s*[）)]|？|\?|[A-D][.、．])"
+    r"|\s+\.[\u4e00-\u9fa5]{3,}.*?[A-D][.、．]"
+    r"|\s+[A-F][.、．：:]\s*\S.*?[B-F][.、．：:]\s*\S).*$"
+)
+
+
 def clean_option_text(val: str) -> str:
     val = strip_inline_watermarks(val)
     # Strip accidentally leaked trailing answer/analysis headers or swallowed next section
     val = re.sub(r"\s*(?:参考答案|标准答案|答案及解析|答案与解析|【答案】|【解析】|解析)\s*[：:]?.*$", "", val)
-    val = re.sub(r"\s*(?:[一二三四五六]、\s*(?:数学运算|言语理解|判断推理|数量关系|资料分析|定义判断|类比推理|逻辑判断|图形推理)|阅读下面短文|请根据以下资料).*$", "", val)
-    # If an option swallowed the next numbered question (e.g. "用户应用程序 40、设某棵二叉树..."), trim it!
-    if len(val) > 120:
-        val = re.sub(r"\s+(?:\d{2,3}|[A-Za-z]\d)[、.．]\s*[\u4e00-\u9fa5A-Za-z].*$", "", val)
+    val = re.sub(r"\s*(?:[一二三四五六]、\s*(?:数学运算|言语理解|判断推理|数量关系|资料分析|定义判断|类比推理|逻辑判断|图形推理|20\d{2}\s*年)|阅读下面短文|请?根据(?:以下|下列|上述)资料).*$", "", val)
+    # Strip any leaked next question (numbered, OCR-prefixed like 第49./T3、/S79./s20., or multi-option leak)
+    val = LEAKED_NEXT_Q_RE.sub("", val)
+    val = re.sub(r"\s+\d{1,3}设一组.*$", "", val)
+    val = re.sub(r"\s*(?:第\^經据wn|105消|Lc快器).*$", "", val)
+    # Strip remaining single embedded option label leak (e.g. " ... B.127..." or " ... D.xxx")
+    if EMBEDDED_OPT_RE.search(val):
+        val = re.sub(r"\s+[A-F][.、．：:]\s*\S.*$", "", val)
     return val.strip()
 
 
@@ -359,45 +654,82 @@ def parse_options(block: str):
                     opts = [("A", clean_option_text(text[fa.end():m.start()]))]
                     seq = [m]
                     expected_ord = ord("C")
+                    stop_pos = len(text)
                     for j in range(i + 1, len(matches)):
-                        if ord(matches[j].group(1)) == expected_ord:
+                        ch = matches[j].group(1)
+                        if ch == "A":
+                            stop_pos = matches[j].start()
+                            break
+                        if ord(ch) == expected_ord:
                             seq.append(matches[j])
                             expected_ord += 1
                     for k, cur_m in enumerate(seq):
-                        end_pos = seq[k + 1].start() if k + 1 < len(seq) else len(text)
+                        end_pos = seq[k + 1].start() if k + 1 < len(seq) else stop_pos
                         opts.append((cur_m.group(1), clean_option_text(text[cur_m.end():end_pos])))
                     return stem, [{"key": k, "text": v} for k, v in opts if v]
                 return text.strip(), []
         return text.strip(), []
 
-    seq = [matches[start_idx]]
+    seq = [(matches[start_idx], "A")]
     expected_ord = ord("B")
+    stop_pos = len(text)
     for j in range(start_idx + 1, len(matches)):
-        ch = matches[j].group(1)
+        m_j = matches[j]
+        ch = m_j.group(1)
+        # CRITICAL: If a brand-new A. (or leaked next question) starts after we already have >=2 options, STOP!
+        if ch == "A" and len(seq) >= 2:
+            stop_pos = m_j.start()
+            break
+        # Check if intervening text between last option and this match contains a leaked next question!
+        gap = text[seq[-1][0].end():m_j.start()]
+        if len(seq) >= 2 and re.search(r"(?:\n|^|\s)(?:第|年|[SsTt%])?\d{1,3}[、.．\-]\s*[\u4e00-\u9fa5A-Za-z（(]", gap):
+            stop_pos = m_j.start()
+            break
+
         if ord(ch) == expected_ord:
-            seq.append(matches[j])
+            seq.append((m_j, ch))
             expected_ord += 1
-        elif ord(ch) == expected_ord + 1 and expected_ord <= ord("D"):
-            seq.append(matches[j])
-            expected_ord = ord(ch) + 1
+        elif ch == "B" and expected_ord == ord("C") and len(seq) == 2:
+            # Source PDF typo: A, B, B, D (2nd B is C)
+            seq.append((m_j, "C"))
+            expected_ord = ord("D")
+        elif ch == "D" and expected_ord == ord("C") and len(seq) == 2:
+            # Check if another D follows (typo A, B, D, D -> A, B, C, D) vs missing C (A, B, D)
+            has_next_d = (j + 1 < len(matches) and matches[j + 1].group(1) == "D")
+            if has_next_d:
+                seq.append((m_j, "C"))
+                expected_ord = ord("D")
+            else:
+                seq.append((m_j, "D"))
+                expected_ord = ord("E")
         elif ch == "C" and expected_ord == ord("D") and len(seq) == 3:
-            # Handle source PDF typo "C.Ctrl+X C.Ctrl+C" where D was typed as C!
-            seq.append(matches[j])
+            # Source PDF typo: A, B, C, C -> A, B, C, D
+            seq.append((m_j, "D"))
             expected_ord = ord("E")
+        elif ch == "B" and expected_ord == ord("D") and len(seq) == 3:
+            # OCR typo: D. read as B. after C.
+            seq.append((m_j, "D"))
+            expected_ord = ord("E")
+        elif ch == "D" and expected_ord == ord("E") and len(seq) == 4:
+            # Source PDF 5-option typo: A, B, C, D, D -> A, B, C, D, E
+            seq.append((m_j, "E"))
+            expected_ord = ord("F")
+        elif ord(ch) == expected_ord + 1 and expected_ord <= ord("D"):
+            seq.append((m_j, ch))
+            expected_ord = ord(ch) + 1
+        else:
+            # Out-of-order match belongs to leaked text; stop here
+            stop_pos = m_j.start()
+            break
 
     if len(seq) < 2:
         return text.strip(), []
 
-    stem = text[:seq[0].start()].strip()
+    stem = text[:seq[0][0].start()].strip()
     opts = []
-    used_keys = set()
-    for k, cur_m in enumerate(seq):
-        end_pos = seq[k + 1].start() if k + 1 < len(seq) else len(text)
+    for k, (cur_m, key) in enumerate(seq):
+        end_pos = seq[k + 1][0].start() if k + 1 < len(seq) else stop_pos
         val = clean_option_text(text[cur_m.end():end_pos])
-        key = cur_m.group(1)
-        if key in used_keys and key == "C" and "D" not in used_keys:
-            key = "D"
-        used_keys.add(key)
         if val:
             opts.append({"key": key, "text": val})
     return stem, opts
@@ -442,15 +774,36 @@ def validate_and_finalize(q: dict):
     q["explanation"] = strip_inline_watermarks(q.get("explanation", ""))
     # Remove leading duplicate "解析：" markers cleanly
     q["explanation"] = re.sub(r"^[，,。.、\s•·]*(?:【解析】|答案解析|解析)\s*[：:]?\s*", "", q["explanation"]).strip()
-
-    if len(q["stem"]) < 4:
-        return None
+    # Strip leaked next-question answer blocks appended inside OCR explanations (e.g. "第479 【答案】...", "第244，人答案］...")
+    q["explanation"] = re.sub(r"\s*(?:第?\d{1,3}[，,、.\s]*(?:【答案】|认签案|签案|人答案|篇系|山签案|［签案|\[签案)).*$", "", q["explanation"]).strip()
+    # Clear bogus section-heading / pure-noise / leaked-answer-header explanations
+    exp_s = q["explanation"].strip()
+    if exp_s and (
+        re.match(r"^第[一二三四五六七八九十]+部分\s*[\u4e00-\u9fa5]{2,12}$", exp_s)
+        or re.fullmatch(r"[\d\s封线密a-zA-Z.,。、，；;：:]+", exp_s)
+        or re.search(r"177070\d+|716561\d+|166561\d+|标准答案\s*[：:]", exp_s)
+    ):
+        q["explanation"] = ""
 
     ans = q["answer"]
     qt = q["type"]
     opts = q["options"]
 
+    # Mask any leaked single/multi answer printed verbatim inside blank parentheses in the stem (e.g. "是指（ A ）。")
+    if qt in ("single", "multi") and ans and not re.search(r"[（(]\s*[aA]\s*[）)].*[（(]\s*[bB]\s*[）)]", q["stem"]):
+        m_leak = re.search(r"[（(]\s*" + re.escape(ans) + r"\s*[）)]", q["stem"])
+        if m_leak and not re.search(r"(?:图|表|式|第|类|型|协议|级|站|区|码|键|结点|节点|进程|主机|设备|方案|版本|类地址)\s*$", q["stem"][:m_leak.start()]):
+            q["stem"] = q["stem"][:m_leak.start()] + "（ ）" + q["stem"][m_leak.end():]
+
     if qt == "judge":
+        # Strip any residual "A.正确 B.错误" / "4.正确 B.错误" / "A.正..." or leaked next question from judge stems
+        stem = q["stem"]
+        stem = re.sub(r"\s*[A4]\s*[.．、:：]?\s*正(?:确)?(?:\s*[,，.。;；]?\s*B\s*[.．、:：]?\s*错(?:误)?)?.*$", "", stem)
+        stem = re.sub(r"\s*B\s*[.．、:：]?\s*错(?:误)?.*$", "", stem)
+        stem = re.sub(r"\s+第\d{1,3}[.、．].*$", "", stem)
+        q["stem"] = stem.strip()
+        if len(q["stem"]) < 4:
+            return None
         if ans == "A":
             ans = "√"
         elif ans == "B":
@@ -460,10 +813,17 @@ def validate_and_finalize(q: dict):
         q["answer"] = ans
         q["options"] = [{"key": "√", "text": "正确"}, {"key": "×", "text": "错误"}]
     elif qt in ("single", "multi"):
-        if len(opts) < 2:
+        if len(q["stem"]) < 4 or len(opts) < 2:
             return None
-        # Reject options with empty text or huge merged next-question garbage
-        clean_opts = [o for o in opts if o["text"].strip()]
+        # Reject options with empty text or residual embedded option labels
+        clean_opts = []
+        for o in opts:
+            txt = clean_option_text(o["text"])
+            if not txt:
+                continue
+            if EMBEDDED_OPT_RE.search(txt):
+                return None
+            clean_opts.append({"key": o["key"], "text": txt})
         if len(clean_opts) < 2:
             return None
         q["options"] = clean_opts
@@ -476,8 +836,12 @@ def validate_and_finalize(q: dict):
             elif qt == "multi" and len(ans) == 1:
                 q["type"] = "single"
     elif qt == "blank":
-        if not ans.strip():
+        if len(q["stem"]) < 4 or not ans.strip():
             return None
+
+    # Reconcile clear CS cross-subject misclassifications
+    opts_joined = " ".join(o["text"] for o in q["options"])
+    q["subject"] = reconcile_cs_subject(q["subject"], q["stem"], opts_joined)
 
     # Check if explanation explicitly contradicts answer (leaked next-question explanation!)
     if q["answer"] and q["explanation"] and q["type"] in ("single", "multi"):
@@ -543,15 +907,32 @@ def parse_inline_answer_file(text: str, default_subject: str, source_name: str, 
         if sec and not re.match(r"^\d+[、.．]|[（(]\d+[）)]", ln):
             cur_section = sec
             continue
-        if len(ln) < 25 and any(k in ln for k in ["形势政策", "企业文化", "电力与能源战略"]):
-            cur_sub_subj = "culture"
+        if len(ln) < 25 and (
+            any(k in ln for k in ["形势政策", "企业文化", "电力与能源战略"])
+            or re.match(r"^第[一二三四五六七八九十]+部分\s*[\u4e00-\u9fa5]{2,14}$", ln)
+        ):
+            if cur is not None and cur["ans"] is not None:
+                blocks.append(cur)
+                cur = None
+            if any(k in ln for k in ["形势政策", "企业文化", "电力与能源战略"]):
+                cur_sub_subj = "culture"
             continue
 
         m_q = q_start_re.match(ln)
+        if not m_q and cur is not None and cur["num"] is not None:
+            # Handle space-separated sequential numbers (e.g. "11 数据只能沿..." or "14 通道在发现...")
+            m_sp = re.match(r"^(\d{1,3})\s+([\u4e00-\u9fa5（(].+)$", ln)
+            if m_sp and int(m_sp.group(1)) == cur["num"] + 1:
+                m_q = m_sp
         if m_q:
-            num = int(m_q.group(1) or m_q.group(2) or m_q.group(3))
-            rest = m_q.group(4)
-            style = "paren" if m_q.group(3) else ("rparen" if m_q.group(2) else "dot")
+            if m_q.re is q_start_re:
+                num = int(m_q.group(1) or m_q.group(2) or m_q.group(3))
+                rest = m_q.group(4)
+                style = "paren" if m_q.group(3) else ("rparen" if m_q.group(2) else "dot")
+            else:
+                num = int(m_q.group(1))
+                rest = m_q.group(2)
+                style = "dot"
             if num <= 1500:
                 can_start = (
                     cur is None
@@ -610,7 +991,9 @@ def parse_inline_answer_file(text: str, default_subject: str, source_name: str, 
         elif cur["ans"] is not None and cur["ans"] == "":
             cur["ans"] = ln.strip()
         elif cur["ans"] is not None:
-            if len(ln) > 6 and not re.match(r"^[A-F][.．、]", ln):
+            # Culture bank PDFs (重点看 / 电力与能源战略预测题库) do not carry explanations;
+            # stray lines after 标准答案：X without an explicit 解析 marker are wrapped fragments.
+            if default_subject != "culture" and len(ln) > 6 and not re.match(r"^[A-F][.．、]", ln):
                 cur["exp"].append(ln)
         else:
             if cur_section == "judge" and re.search(r"(?:\s|答案\s*[：:]?\s*|[（(])(对|错|√|×)[）)]?\s*(?:\[([^\]]+)\])?\s*$", ln):
@@ -691,7 +1074,7 @@ def parse_inline_answer_file(text: str, default_subject: str, source_name: str, 
         qtype = infer_qtype(b["section"] or "", opts, ans, stem)
 
         subj = b["subj_hint"] if b["subj_hint"] != "mixed" else infer_subject(
-            stem + " " + " ".join(o["text"] for o in opts), "ds"
+            stem, "ds", " ".join(o["text"] for o in opts)
         )
         item = validate_and_finalize({
             "num": b["num"],
@@ -1003,7 +1386,53 @@ def parse_end_answer_file(
             passage_buf = [s]
             continue
 
-        m_q = re.match(r"^(\d{1,4})\s*[、.．,，]\s*(.+)$", s)
+        m_q = re.match(r"^(\d{1,4})\s*[、.．,，]\s*(.*)$", s)
+        # Also detect space-separated sequential numbers ("37 环境与经济...", "144 某单位...")
+        if not m_q and cur_q is not None:
+            m_sp = re.match(r"^(\d{1,3})\s+([\u4e00-\u9fa5（(].+)$", s)
+            if m_sp and int(m_sp.group(1)) == cur_q["num"] + 1:
+                m_q = m_sp
+        # Also detect OCR-corrupted sequential question numbers ("第49.设有...", "第7o时...", "T3、...", "S79....", "s20....", "年596....", "1.38、...")
+        if not m_q and cur_q is not None:
+            m_ocr_q = re.match(r"^(?:第|年|[SsTt%])(\d{1,3}[oO]?)\s*[、.．,，\-:：;；时]?\s*(.+)$", s)
+            if m_ocr_q:
+                raw_n = m_ocr_q.group(1).replace("o", "0").replace("O", "0")
+                cand_nums = [int(raw_n)]
+                # OCR often reads leading '7' as 'T', '5' as 'S'/'%'
+                if s[0] in ("T", "t") and len(raw_n) <= 2:
+                    cand_nums.append(int("7" + raw_n))
+                elif s[0] in ("S", "s", "%") and len(raw_n) <= 2:
+                    cand_nums.extend([int("5" + raw_n), int("3" + raw_n), int("8" + raw_n)])
+                matched_n = next((cn for cn in cand_nums if cur_q["num"] < cn <= cur_q["num"] + 4), None)
+                if matched_n is not None:
+                    if in_passage and passage_buf:
+                        active_passage = "\n".join(passage_buf)
+                        passage_buf = []
+                        in_passage = False
+                    q_blocks.append(cur_q)
+                    cur_q = {
+                        "num": matched_n,
+                        "section": cur_sec,
+                        "subj_hint": cur_sub_subj,
+                        "body": [m_ocr_q.group(2)],
+                        "passage": active_passage if cur_sec == "data" else "",
+                    }
+                    continue
+            # Handle stray dot inside 3-digit question number like "1.38、在某种制度上..."
+            m_dot_n = re.match(r"^(\d)\.(\d{2})\s*[、.．]\s*(.+)$", s)
+            if m_dot_n:
+                cand_n = int(m_dot_n.group(1) + m_dot_n.group(2))
+                if cur_q["num"] < cand_n <= cur_q["num"] + 4:
+                    q_blocks.append(cur_q)
+                    cur_q = {
+                        "num": cand_n,
+                        "section": cur_sec,
+                        "subj_hint": cur_sub_subj,
+                        "body": [m_dot_n.group(3)],
+                        "passage": active_passage if cur_sec == "data" else "",
+                    }
+                    continue
+
         if m_q:
             num = int(m_q.group(1))
             rest = m_q.group(2)
@@ -1026,7 +1455,7 @@ def parse_end_answer_file(
                     "num": num,
                     "section": cur_sec,
                     "subj_hint": cur_sub_subj,
-                    "body": [rest],
+                    "body": [rest] if rest else [],
                     "passage": active_passage if cur_sec == "data" else "",
                 }
                 continue
@@ -1090,7 +1519,7 @@ def parse_end_answer_file(
             subj = "aptitude"
         else:
             default_fallback = "aptitude" if (continuous_numbering and num <= 30) else "ds"
-            subj = infer_subject(full_stem + " " + " ".join(o["text"] for o in opts), default_fallback)
+            subj = infer_subject(full_stem, default_fallback, " ".join(o["text"] for o in opts))
 
         item = validate_and_finalize({
             "num": num,
@@ -1206,7 +1635,7 @@ def parse_unanswered_file(text: str, default_subject: str, source_name: str, sou
         if len(stem) < 6 or len(opts) < 2:
             continue
         subj = default_subject if default_subject != "mixed" else infer_subject(
-            stem + " " + " ".join(o["text"] for o in opts), "ds"
+            stem, "ds", " ".join(o["text"] for o in opts)
         )
         item = validate_and_finalize({
             "num": b["num"],
@@ -1441,7 +1870,7 @@ def main():
             audit_log.append((rel, "MATERIAL", cat, len(txt)))
             continue
 
-        is_ocr_src = rel in ocr_cache
+        is_ocr_src = is_ocr_source(rel, ocr_cache)
         if kind == "q_1000":
             _, subj, title, ans_rel = cls
             q_txt = read_doc_text(rel, ocr_cache)
@@ -1511,12 +1940,17 @@ def main():
         all_raw_questions.extend(qs)
         audit_log.append((rel, kind.upper(), sgroup, len(qs)))
 
-    # Deduplicate cleanly while preferring clean text-PDF stems/explanations over OCR
+    # Deduplicate cleanly while preferring clean text-PDF stems/explanations/subjects over OCR
     dedup = {}
     ordered_ids = []
     for q in all_raw_questions:
         norm_stem = re.sub(r"[\s\(\)（）【】\[\].,。，、：:？?！!\"'“”‘’_—\-]+", "", q["stem"]).lower()
         key = q["type"] + "::" + norm_stem[:100]
+        # For very short generic stems (e.g. "数据库系统的数据独立性是指"), distinguish distinct questions
+        # whose option sets don't overlap so we don't merge incompatible options & answers!
+        if len(norm_stem) < 22 and q["type"] in ("single", "multi") and q["options"]:
+            opt_sig = re.sub(r"[\s.,。，、：:]+", "", q["options"][0]["text"]).lower()[:16]
+            key = key + "::" + opt_sig
         is_ocr = q.pop("_is_ocr", False)
         if key not in dedup:
             qid = "q_" + hashlib.md5(key.encode("utf-8")).hexdigest()[:10]
@@ -1539,12 +1973,13 @@ def main():
             if q["source_id"] not in ex["sources"]:
                 ex["sources"].append(q["source_id"])
                 ex["sourceNames"].append(q["source_name"])
-            # Upgrade OCR stem/options with clean text-PDF version if available
+            # Upgrade OCR stem/options/subject with clean text-PDF version if available
             if ex["_ocr"] and not is_ocr and q["answer"]:
                 ex["stem"] = q["stem"]
                 if len(q["options"]) >= len(ex["options"]):
                     ex["options"] = q["options"]
                 ex["answer"] = q["answer"]
+                ex["subject"] = q["subject"]
                 ex["_ocr"] = False
             elif not ex["answer"] and q["answer"]:
                 ex["answer"] = q["answer"]
@@ -1561,6 +1996,11 @@ def main():
     for k in ordered_ids:
         item = dedup[k]
         item.pop("_ocr", None)
+        item["subject"] = reconcile_cs_subject(
+            item["subject"],
+            item["stem"],
+            " ".join(o["text"] for o in item["options"]),
+        )
         final_questions.append(item)
 
     src_counts = Counter()

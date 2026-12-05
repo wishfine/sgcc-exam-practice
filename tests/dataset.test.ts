@@ -4,15 +4,30 @@ import path from 'node:path';
 import type { Manifest, MaterialFull, PredictionExam, Question } from '../src/types';
 
 const DATA_DIR = path.resolve(__dirname, '../public/data');
+const PUA_RE = /[\uf000-\uf8ff]/;
+const EMBEDDED_OPT_RE = /(?:\s|^)[A-F][.、．：:]\s*\S/;
+const JUDGE_OPT_LEAK_RE = /[A-F4][.、．：:]\s*(?:正|错|对)|B[.、．]错误|A[.、．]正确/;
+const BANK_WATERMARK_RE =
+  /费资料|送秒杀|这秒杀|造秒杀|达秒杀|遠秒杀|抄杀|秒余|秒汆|多余技|事业资料|非业资料|罪业资料|业發料|产料下|资料下载|资料下[载报致我杀秋說楼鞍]|公众号|公众[多步乡时台行出]|会众多|公们步|diyik|diyih|dirik|giyik|yikaos|agsh3|eyilai|tlai|ilais|ilnis|ilai8|betuCn|1041-Cn|技卫|技上|技防|技吗|技門|Jsiain|cy2a08|1C1ni8|1ni8|中公[·•]?国企|中公金融|中公教育|师说教育|严正声明|翻印必究|盗用必究|正版授权|大学生求职|cnto[pn]|aznznogoa|qq群|q9群|免费交流|领密卷|报名专线|微信[12]/i;
+const PRED_WATERMARK_RE =
+  /费资料|秒杀|抄杀|秒余|秒汆|多余技|事业资料|非业资料|罪业资料|业發料|产料下|资料下载|公众号|公众[多步乡时台行出]|会众多|公们步|diyik|diyih|dirik|giyik|yikaos|agsh3|eyilai|tlai|ilais|ilnis|ilai8|betuCn|1041-Cn|技卫|技上|技防|技吗|技門|Jsiain|cy2a08|1C1ni8|1ni8|中公|师说|严正声明|微信\d|扫码|QQ群|qq群|cnto[pn]|aznznogoa|免费交流|答案及解析|【答案】|【解析】/i;
 
 describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
   const manifest: Manifest = JSON.parse(
     fs.readFileSync(path.join(DATA_DIR, 'manifest.json'), 'utf-8')
   );
 
-  it('manifest matches all sharded question files with strict option/answer integrity', () => {
+  it('manifest matches all sharded question files with strict option/answer/PUA/watermark/subject integrity', () => {
     let total = 0;
     const allIds = new Set<string>();
+    const subjectSpotChecks = new Map<string, string[]>([
+      ['数据库系统的数据独立性是指', []],
+      ['串行总线与并行总线相比', []],
+      ['一兆(1M)主存容量可表示成', []],
+      ['关系模式设计不当所引起的问题', []],
+      ['子模式 DDL 用来描述', []],
+    ]);
+
     for (const s of manifest.subjects) {
       const file = path.join(DATA_DIR, 'questions', `${s.id}.json`);
       expect(fs.existsSync(file)).toBe(true);
@@ -23,6 +38,17 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
         expect(q.stem.trim().length).toBeGreaterThanOrEqual(4);
         expect(allIds.has(q.id)).toBe(false);
         allIds.add(q.id);
+
+        for (const [needle, list] of subjectSpotChecks.entries()) {
+          if (q.stem.includes(needle)) list.push(q.subject);
+        }
+
+        // Zero PUA symbols & zero OCR watermarks across the entire bank
+        expect(q.stem).not.toMatch(PUA_RE);
+        expect(q.explanation).not.toMatch(PUA_RE);
+        expect(q.stem).not.toMatch(BANK_WATERMARK_RE);
+        expect(q.explanation).not.toMatch(BANK_WATERMARK_RE);
+
         if (q.type === 'single' || q.type === 'multi') {
           expect(q.options.length).toBeGreaterThanOrEqual(2);
           const keys = q.options.map((o) => o.key);
@@ -30,6 +56,9 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
           for (const o of q.options) {
             expect(o.text.trim().length).toBeGreaterThan(0);
             expect(o.text).not.toMatch(/答案及解析|【答案】|【解析】/);
+            expect(o.text).not.toMatch(PUA_RE);
+            expect(o.text).not.toMatch(BANK_WATERMARK_RE);
+            expect(o.text).not.toMatch(EMBEDDED_OPT_RE);
           }
           if (q.answer) {
             for (const ch of q.answer) {
@@ -39,19 +68,31 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
             if (q.type === 'multi') expect(q.answer.length).toBeGreaterThanOrEqual(2);
           }
         }
-        if (q.type === 'judge' && q.answer) {
-          expect(['√', '×']).toContain(q.answer);
+        if (q.type === 'judge') {
+          expect(q.stem).not.toMatch(JUDGE_OPT_LEAK_RE);
+          if (q.answer) {
+            expect(['√', '×']).toContain(q.answer);
+          }
         }
         if (q.answer) {
           expect(q.explanation).not.toContain('原资料未附标准答案');
         }
       }
     }
+
+    // Verify previously misclassified items are now under their true subjects
+    expect(subjectSpotChecks.get('数据库系统的数据独立性是指')).toContain('db');
+    expect(subjectSpotChecks.get('数据库系统的数据独立性是指')?.every((s) => s === 'db')).toBe(true);
+    expect(subjectSpotChecks.get('串行总线与并行总线相比')).toEqual(['coa']);
+    expect(subjectSpotChecks.get('一兆(1M)主存容量可表示成')).toEqual(['coa']);
+    expect(subjectSpotChecks.get('关系模式设计不当所引起的问题')).toEqual(['db']);
+    expect(subjectSpotChecks.get('子模式 DDL 用来描述')).toEqual(['db']);
+
     expect(total).toBe(manifest.totalQuestions);
     expect(total).toBeGreaterThan(6400);
   });
 
-  it('all study materials exist in sharded files, are watermark-free, and properly categorized', () => {
+  it('all study materials exist in sharded files, are watermark-free & PUA-free, and properly categorized', () => {
     let total = 0;
     let foundDistributed = false;
     for (const s of manifest.subjects) {
@@ -61,9 +102,12 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
       total += mats.length;
       for (const m of mats) {
         expect(m.sections.length).toBeGreaterThan(0);
-        const full = m.sections.map((sec) => sec.content).join('\n');
+        const full = m.sections.map((sec) => `${sec.heading}\n${sec.content}`).join('\n');
         expect(full).not.toContain('严正声明：本资料未授权任何天猫店');
         expect(full).not.toContain('cntop400');
+        expect(full).not.toContain('查询本资料正版授权');
+        expect(full).not.toMatch(PUA_RE);
+        expect(full).not.toMatch(BANK_WATERMARK_RE);
         if (m.title.includes('分布式数据处理基础')) {
           foundDistributed = true;
           expect(m.subject).toBe('newtech');
@@ -76,13 +120,12 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
     expect(total).toBeGreaterThanOrEqual(78);
   });
 
-  it('3 prediction exams strictly follow SGCC 165-question / 100-point blueprint with 0 duplicates and 0 quality defects', () => {
+  it('3 prediction exams strictly follow SGCC 165-question / 100-point blueprint with 0 defects and 100% explanations', () => {
     const exams: PredictionExam[] = JSON.parse(
       fs.readFileSync(path.join(DATA_DIR, 'prediction_exams.json'), 'utf-8')
     );
     expect(exams.length).toBe(3);
 
-    const watermarkRe = /中公|师说|严正声明|微信\d|扫码|QQ群|qq群|cnto[pn]|aznznogoa|diyikaoshi|公考事业|免费交流|答案及解析|【答案】|【解析】/i;
     const seenIds = new Set<string>();
     for (const exam of exams) {
       expect(exam.durationMinutes).toBe(180);
@@ -102,9 +145,16 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
         else proPts += q.points;
 
         expect(q.answer.length).toBeGreaterThan(0);
-        const combined = `${q.stem} ${q.explanation} ${q.options.map((o) => o.text).join(' ')}`;
-        expect(combined).not.toMatch(watermarkRe);
+        // 100% explanation coverage across all 495 prediction questions
+        expect(q.explanation.trim().length).toBeGreaterThanOrEqual(12);
         expect(q.explanation).not.toContain('原资料未附标准答案');
+
+        // Zero PUA & zero OCR watermark fragments across stem, explanation, and options
+        const fields = [q.stem, q.explanation, ...q.options.map((o) => o.text)];
+        for (const ft of fields) {
+          expect(ft).not.toMatch(PUA_RE);
+          expect(ft).not.toMatch(PRED_WATERMARK_RE);
+        }
 
         if (q.section === 'pub_data') {
           expect(q.passage).toBeDefined();
@@ -112,6 +162,10 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
         }
         if (q.type === 'single' || q.type === 'multi') {
           const keys = q.options.map((o) => o.key);
+          expect(keys).toEqual(['A', 'B', 'C', 'D']);
+          for (const o of q.options) {
+            expect(o.text).not.toMatch(EMBEDDED_OPT_RE);
+          }
           for (const ch of q.answer) {
             expect(keys).toContain(ch);
           }
@@ -122,6 +176,10 @@ describe('Extracted Dataset & 3 Prediction Exams Integrity', () => {
               expect(expAns).toBe(q.answer);
             }
           }
+        }
+        if (q.type === 'judge') {
+          expect(q.stem).not.toMatch(JUDGE_OPT_LEAK_RE);
+          expect(['√', '×']).toContain(q.answer);
         }
       }
 

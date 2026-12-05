@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   Search,
   BookOpen,
@@ -19,6 +19,38 @@ interface MaterialsViewProps {
   onToggleRead: (materialId: string) => void;
   onToggleStar: (materialId: string) => void;
   onJumpPracticeSubject: (subject: SubjectId) => void;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function renderHighlighted(text: string, query: string): ReactNode {
+  const kw = query.trim();
+  if (!kw || !text) return text;
+  const re = new RegExp(`(${escapeRegExp(kw)})`, 'gi');
+  const parts = text.split(re);
+  if (parts.length <= 1) return text;
+  const kwLower = kw.toLowerCase();
+  return parts.map((part, idx) =>
+    part.toLowerCase() === kwLower ? (
+      <mark
+        key={idx}
+        className="bg-amber-200/85 dark:bg-amber-500/35 text-main rounded px-0.5 font-medium"
+      >
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
+}
+
+function countOccurrences(text: string, query: string): number {
+  const kw = query.trim();
+  if (!kw || !text) return 0;
+  const re = new RegExp(escapeRegExp(kw), 'gi');
+  return text.match(re)?.length ?? 0;
 }
 
 export function MaterialsView({
@@ -74,6 +106,18 @@ export function MaterialsView({
       mounted = false;
     };
   }, [selectedMatId, manifest.materials]);
+
+  const trimmedKeyword = keyword.trim();
+
+  const docMatchCount = useMemo(() => {
+    if (!fullDoc || !trimmedKeyword) return 0;
+    let total = countOccurrences(fullDoc.title, trimmedKeyword);
+    for (const sec of fullDoc.sections) {
+      total += countOccurrences(sec.heading, trimmedKeyword);
+      total += countOccurrences(sec.content, trimmedKeyword);
+    }
+    return total;
+  }, [fullDoc, trimmedKeyword]);
 
   const isRead = fullDoc ? userState.readMaterials.includes(fullDoc.id) : false;
   const isStarred = fullDoc ? userState.starredMaterials.includes(fullDoc.id) : false;
@@ -149,7 +193,7 @@ export function MaterialsView({
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className={`text-xs font-semibold leading-snug ${active ? 'text-emerald-700 dark:text-emerald-300' : 'text-main'}`}>
-                    {m.title}
+                    {renderHighlighted(m.title, trimmedKeyword)}
                   </span>
                   <div className="flex items-center gap-1 shrink-0 mt-0.5">
                     {starred && <Star className="w-3.5 h-3.5 text-amber-500 fill-current" />}
@@ -198,8 +242,30 @@ export function MaterialsView({
               </div>
 
               <h1 className="text-xl sm:text-2xl font-bold text-main leading-snug">
-                {fullDoc.title}
+                {renderHighlighted(fullDoc.title, trimmedKeyword)}
               </h1>
+
+              {trimmedKeyword && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs">
+                  <span className="text-main">
+                    {docMatchCount > 0 ? (
+                      <>
+                        当前文档命中 <strong className="font-mono text-amber-700 dark:text-amber-300">{docMatchCount}</strong> 处「{trimmedKeyword}」，已在正文高亮标出
+                      </>
+                    ) : (
+                      <>当前文档未命中「{trimmedKeyword}」</>
+                    )}
+                  </span>
+                  {docMatchCount === 0 && filteredList.length > 0 && filteredList[0].id !== fullDoc.id && (
+                    <button
+                      onClick={() => setSelectedMatId(filteredList[0].id)}
+                      className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 transition cursor-pointer"
+                    >
+                      查看匹配文档
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -280,9 +346,11 @@ export function MaterialsView({
                 <section key={idx} id={`mat-sec-${idx}`} className="scroll-mt-24 space-y-2">
                   <h3 className="text-base font-bold text-main flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-emerald-600 shrink-0" />
-                    {sec.heading}
+                    {renderHighlighted(sec.heading, trimmedKeyword)}
                   </h3>
-                  <div className={`text-sub whitespace-pre-line ${fontClass}`}>{sec.content}</div>
+                  <div className={`text-sub whitespace-pre-line ${fontClass}`}>
+                    {renderHighlighted(sec.content, trimmedKeyword)}
+                  </div>
                 </section>
               ))}
             </div>

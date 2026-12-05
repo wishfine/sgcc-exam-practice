@@ -48,10 +48,12 @@ def run():
         page.on("response", lambda r: failed_requests.append(f"{r.status} {r.url}") if r.status >= 400 else None)
 
         # 1. Load Dashboard + Test invalid/valid JSON import
+        manifest = json.load(open("/Users/wishfine/Documents/电网/sgcc-exam-practice/public/data/manifest.json", encoding="utf-8"))
+        expected_total_str = f"{manifest['totalQuestions']:,}"
         page.goto(URL, wait_until="networkidle")
         page.wait_for_selector("text=国家电网计算机类 · 考前纯享冲刺站", timeout=10000)
         body_text = page.inner_text("body")
-        assert "6,580" in body_text, f"Dashboard missing 6,580 total questions; got snippet: {body_text[:400]}"
+        assert expected_total_str in body_text, f"Dashboard missing {expected_total_str} total questions; got snippet: {body_text[:400]}"
         assert "78" in body_text, "Dashboard missing 78 study materials"
         assert "数据结构与算法" in body_text
         assert "企业文化与电力能源战略" in body_text
@@ -236,9 +238,20 @@ def run():
         page.wait_for_selector("text=错题集中清零", timeout=5000)
         page.locator("button:has-text('斩题')").first.click()
         page.locator("button:has-text('退出重刷')").click()
-        print("[PASS] 4. Wrong Book (data analysis table rendering, focused drill, 斩题) verified")
+        page.wait_for_timeout(200)
 
-        # 5. Study Materials Library: verify all 78 docs + 信息新技术 categorization
+        # Verify Wrong Book UX: when switching to 我的收藏 while subject filter ('行测能力') hides the DS bookmark,
+        # the empty state MUST show a one-click '查看全部科目' reset button and clicking it reveals the bookmarked item!
+        page.locator("button:has-text('我的收藏')").first.click()
+        page.wait_for_timeout(200)
+        reset_btn = page.locator("button:has-text('查看全部科目')")
+        assert reset_btn.count() >= 1, "BUG: WrongBook empty state missing '查看全部科目' reset button when subject filter hides tab items!"
+        reset_btn.first.click()
+        page.wait_for_timeout(200)
+        assert "取消收藏" in page.inner_text("body"), "BUG: Clicking '查看全部科目' did not restore bookmarked questions!"
+        print("[PASS] 4. Wrong Book (data analysis table rendering, focused drill, 斩题, filtered-empty reset) verified")
+
+        # 5. Study Materials Library: verify all 78 docs + 信息新技术 categorization + body <mark> search highlighting
         page.get_by_role("button", name="全套资料", exact=True).first.click()
         page.wait_for_selector("text=全套资料目录（78 份）", timeout=10000)
         page.wait_for_timeout(350)
@@ -247,10 +260,19 @@ def run():
         mat_txt = page.inner_text("body")
         assert "分布式数据处理基础" in mat_txt, "BUG: 分布式数据处理基础 not in 信息新技术考点精析!"
         assert "严正声明：本资料未授权任何天猫店" not in mat_txt
+        page.locator("button:has-text('分布式数据处理基础')").first.click()
+        page.wait_for_timeout(300)
+        # Enter search keyword and verify <mark> highlights render inside the rendered <article> document body!
+        search_input = page.locator("input[placeholder*='搜索考点']")
+        search_input.fill("分布式")
+        page.wait_for_timeout(250)
+        article_marks = page.locator("article mark").count()
+        assert article_marks >= 2, f"BUG: Expected <mark> highlights in MaterialsView <article> body, found {article_marks}"
+        assert "已在正文高亮标出" in page.inner_text("article"), "Missing search match banner in MaterialsView!"
         page.locator("button:has-text('标记已学完')").click()
         page.wait_for_timeout(200)
         page.screenshot(path=f"{OUT}/08_materials_reader.png", full_page=False)
-        print("[PASS] 5. Materials Library (78 docs, 信息新技术 categorization, reader) verified")
+        print(f"[PASS] 5. Materials Library (78 docs, 信息新技术 categorization, body <mark> highlight x{article_marks}) verified")
 
         # 6. Mobile Viewport Check (375x812)
         m_ctx = browser.new_context(viewport={"width": 375, "height": 812})

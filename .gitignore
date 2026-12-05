@@ -8,3 +8,4 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 scripts/audit_report.json
+__pycache__/

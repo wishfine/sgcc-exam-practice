@@ -87,6 +87,33 @@ export function WrongBookView({
     [userState.bookmarks]
   );
 
+  const tabTotalCount = useMemo(() => {
+    if (subTab === 'active') return activeWrongs.length;
+    if (subTab === 'mastered') return masteredWrongs.length;
+    return bookmarkList.length;
+  }, [subTab, activeWrongs.length, masteredWrongs.length, bookmarkList.length]);
+
+  const tabSubjectCounts = useMemo(() => {
+    const counts: Partial<Record<SubjectId, number>> = {};
+    const list =
+      subTab === 'bookmarks'
+        ? bookmarkList
+        : subTab === 'active'
+          ? activeWrongs
+          : masteredWrongs;
+    for (const item of list) {
+      counts[item.subject] = (counts[item.subject] ?? 0) + 1;
+    }
+    return counts;
+  }, [subTab, activeWrongs, masteredWrongs, bookmarkList]);
+
+  const tabLabel =
+    subTab === 'active'
+      ? '待消灭错题'
+      : subTab === 'mastered'
+        ? '已斩题'
+        : '收藏题目';
+
   const resolvedItems = useMemo(() => {
     if (subTab === 'bookmarks') {
       return bookmarkList
@@ -271,39 +298,64 @@ export function WrongBookView({
               subject === 'all' ? 'bg-emerald-600 text-white' : 'subtle-surface text-sub hover:text-main'
             }`}
           >
-            全部科目
+            全部科目{tabTotalCount > 0 ? ` (${tabTotalCount})` : ''}
           </button>
-          {manifest.subjects.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setSubject(s.id)}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
-                subject === s.id ? 'bg-emerald-600 text-white' : 'subtle-surface text-sub hover:text-main'
-              }`}
-            >
-              {s.short}
-            </button>
-          ))}
+          {manifest.subjects.map((s) => {
+            const cnt = tabSubjectCounts[s.id] ?? 0;
+            return (
+              <button
+                key={s.id}
+                onClick={() => setSubject(s.id)}
+                className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  subject === s.id ? 'bg-emerald-600 text-white' : 'subtle-surface text-sub hover:text-main'
+                }`}
+              >
+                {s.short}
+                {cnt > 0 ? ` (${cnt})` : ''}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {resolvedItems.length === 0 ? (
-        <div className="card-surface rounded-2xl p-12 text-center space-y-2">
+        <div className="card-surface rounded-2xl p-12 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl subtle-surface mx-auto flex items-center justify-center text-emerald-600 mb-2">
             {subTab === 'active' ? <CheckCircle2 className="w-6 h-6" /> : subTab === 'bookmarks' ? <Bookmark className="w-6 h-6" /> : <AlertCircle className="w-6 h-6" />}
           </div>
-          <div className="font-bold text-main">
-            {subTab === 'active'
-              ? '太棒了！当前没有待消灭的错题'
-              : subTab === 'mastered'
-                ? '还没有已斩题记录'
-                : '收藏夹为空'}
-          </div>
-          <p className="text-xs text-mute">
-            {subTab === 'active'
-              ? '刷题或完成预测卷时，答错的题目会自动收入这里供考前精准复盘。'
-              : '在刷题页面点击「收藏」或「斩题」即可在这里管理。'}
-          </p>
+          {subject !== 'all' && tabTotalCount > 0 ? (
+            <>
+              <div className="font-bold text-main">
+                「{SUBJECT_LABEL[subject]}」下暂无{tabLabel}
+              </div>
+              <p className="text-xs text-mute">
+                当前「{tabLabel}」在其他科目中共有 {tabTotalCount} 道题目，因科目筛选暂未显示。
+              </p>
+              <div className="pt-1">
+                <button
+                  onClick={() => setSubject('all')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition cursor-pointer"
+                >
+                  查看全部科目（{tabTotalCount} 题）
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="font-bold text-main">
+                {subTab === 'active'
+                  ? '太棒了！当前没有待消灭的错题'
+                  : subTab === 'mastered'
+                    ? '还没有已斩题记录'
+                    : '收藏夹为空'}
+              </div>
+              <p className="text-xs text-mute">
+                {subTab === 'active'
+                  ? '刷题或完成预测卷时，答错的题目会自动收入这里供考前精准复盘。'
+                  : '在刷题页面点击「收藏」或「斩题」即可在这里管理。'}
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-3">

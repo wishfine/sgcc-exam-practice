@@ -988,18 +988,122 @@ def build_verified_data_analysis():
 # 4. Quality Filter & Selection from the Extracted Bank
 # ---------------------------------------------------------------------------
 IMG_HINT = re.compile(r"下图|如图|如下[图形表]|下列图形|哪个图形|左图|右图|上图|图中|表\d|见表|根据上述资料|根据以下资料|【资料背景】")
+PUA_RE = re.compile(r"[\uf000-\uf8ff]")
+EMBEDDED_OPT_RE = re.compile(r"(?:\s|^)[A-F][.、．：:]\s*\S")
+JUDGE_LEAK_RE = re.compile(r"[A-F4][.、．：:]\s*(?:正|错|对)|B[.、．]错误|A[.、．]正确|\s第?\d{1,3}[.、．]\s*[\u4e00-\u9fa5]")
+SCRAMBLED_MATH_RE = re.compile(r"(?:^|\s)[=+\-−×÷]\s+[=+\-−×÷](?:\s|$)")
 BAD_OCR = re.compile(
-    r"[𦝁𧑐]|(?:[A-D]\s*){3,}|^\s*[.,。，]|"
-    r"我困|内斋|沉车|《\s*）|（\s*》|项点|授子|难一|来用|网络交接|奇存器|锴误|通历|解忻|答素|答泰|客案|容案|0）|學製|关子|防火墻|"
-    r"微信\d?|免费交流|qq群|q9群|cnto[pn]|aznznogoa|diyikaoshi|公考事业|中公|师说|严正声明|答案及解析|【答案】|【解析】",
+    r"[𦝁𧑐]|(?<![A-Za-z])(?:[A-D]\s+){3,}|^\s*[.,。，]|"
+    r"我困|内斋|沉车|《\s*）|（\s*》|项点|授子|难一|来用|网络交接|奇存器|锴误|通历|解忻|答素|答泰|客案|容案|(?<![\d.])0）|學製|关子|防火墻|"
+    r"兆式|沧式|泽码器|朱效|共扯线|微处重器|权俏|哈夫蔓|构燈|鍪|取洪|套浅|篇要|任储|被淡|签案|"
+    r"度为[？?]|结点数为\+|不属子|向题|一株高度|177070\d+|9\s*月\+日|诀心|设计这|"
+    r"费资料|送秒杀|这秒杀|造秒杀|达秒杀|遠秒杀|抄杀|秒余|秒汆|多余技|事业资料|非业资料|罪业资料|业發料|产料下|资料下载|资料下[载报致我杀秋說楼鞍]|"
+    r"公众号|公众[多步乡时台行出]|会众多|公们步|diyik|diyih|dirik|giyik|yikaos|agsh3|eyilai|tlai|ilais|ilnis|ilai8|betuCn|1041-Cn|"
+    r"技卫|技上|技防|技吗|技門|Jsiain|cy2a08|1C1ni8|1ni8|"
+    r"微信\d|免费交流|qq群|q9群|cnto[pn]|aznznogoa|中公[·•]?国企|中公金融|中公教育|师说教育|严正声明|翻印必究|盗用必究|正版授权|大学生求职|答案及解析|【答案】|【解析】",
     re.IGNORECASE,
 )
-APT_IN_PRO_RE = re.compile(r"牌照号码|汽车拥有量|填入画横线|填入划横线|这段文字|文段|成语|主旨|公差|排列组合|工程队|甲、乙|某公司|削弱|加强")
+APT_IN_PRO_RE = re.compile(r"牌照号码|汽车拥有量|填入画横线|填入划横线|这段文字|文段|成语|主旨|公差|排列组合|工程队|甲、乙|某公司|削弱|加强|商标申请量|省份|排名前|同比增长|环比增长")
+
+CS_SUBJECT_ANCHORS = {
+    "db": [
+        "数据库", "DBMS", "SQL", "DDL", "DML", "概念模式", "外模式", "内模式", "三级模式", "子模式",
+        "关系模式", "关系模型", "关系代数", "范式", "1NF", "2NF", "3NF", "BCNF", "函数依赖", "传递依赖",
+        "数据独立性", "候选码", "主码", "外码", "参照完整性", "实体完整性", "完整性约束", "概念结构设计",
+        "E-R图", "ER图", "两段锁", "脏读", "幻读", "查询语句", "选择查询", "实体型", "实体集", "事务", "视图", "索引",
+    ],
+    "coa": [
+        "串行总线", "并行总线", "系统总线", "地址总线", "数据总线", "控制总线", "主存容量", "存储容量", "主存",
+        "Cache", "高速缓存", "补码", "原码", "反码", "移码", "8421", "BCD码", "IEEE754", "浮点数", "流水线",
+        "微程序", "微指令", "硬布线", "指令周期", "机器周期", "时钟周期", "寻址方式", "直接映射", "组相联",
+        "全相联", "写回法", "写直达", "海明码", "奇偶校验", "DMA", "RISC", "CISC", "ALU", "程序计数器",
+        "MAR", "MDR", "冯·诺依曼", "机器字长", "存储字长", "交叉存储器", "SRAM", "DRAM", "CPU", "寄存器",
+        "磁盘驱动器", "双核", "多核", "寻道时间", "总线", "指令", "中断",
+    ],
+    "net": [
+        "计算机网络", "TCP", "UDP", "IP地址", "IP", "子网掩码", "CIDR", "OSPF", "RIP", "BGP", "ARP", "ICMP",
+        "DNS", "DHCP", "HTTP", "HTTPS", "SMTP", "FTP", "POP3", "SNMP", "VLAN", "NAT", "CSMA/CD", "CSMA/CA",
+        "MAC地址", "物理层", "数据链路层", "网络层", "传输层", "应用层", "OSI", "三次握手", "四次挥手",
+        "滑动窗口", "拥塞控制", "路由器", "路由", "交换机", "网桥", "集线器", "以太网", "局域网", "广域网",
+        "奈奎斯特", "香农", "曼彻斯特", "IPv4", "IPv6", "分组交换", "电路交换", "网络安全", "数字证书",
+        "邮件服务器", "网络钓鱼", "防火墙", "协议", "端口",
+    ],
+    "os": [
+        "死锁", "银行家算法", "临界区", "信号量", "PV操作", "管程", "时间片轮转", "最高响应比", "多级反馈队列",
+        "短作业优先", "先来先服务", "页面置换", "LRU", "缺页", "抖动", "页表", "快表", "TLB", "段页式",
+        "虚拟内存", "虚拟存储", "磁盘调度", "电梯算法", "SPOOLing", "假脱机", "PCB", "进程控制块",
+        "系统调用", "特权指令", "用户态", "核心态", "内核态", "多进程", "进程调度", "进程", "线程", "操作系统",
+        "内存管理", "多道程序", "可变式分区", "分区分配", "存储管理", "文件系统", "分页", "分段", "作业",
+    ],
+    "ds": [
+        "二叉树", "三叉树", "哈夫曼", "赫夫曼", "链表", "循环链表", "双向链表", "顺序表", "线性表", "循环队列",
+        "出栈", "入栈", "栈", "队列", "广义表", "邻接矩阵", "邻接表", "拓扑排序", "关键路径", "AOE", "AOV",
+        "最小生成树", "Prim", "Kruskal", "Dijkstra", "最短路径", "深度优先", "广度优先", "DFS", "BFS",
+        "快速排序", "归并排序", "堆排序", "冒泡排序", "希尔排序", "插入排序", "折半查找", "二分查找",
+        "散列表", "哈希表", "哈希", "B树", "B 树", "B-树", "B+树", "平衡二叉树", "AVL", "线索二叉树",
+        "稀疏矩阵", "中序遍历", "先序遍历", "后序遍历", "时间复杂度", "空间复杂度", "KMP", "二叉排序树",
+        "数据结构", "排序", "查找", "森林", "叶结点", "叶子结点", "结点", "数组", "字符串", "图",
+    ],
+    "newtech": [
+        "云计算", "IaaS", "PaaS", "SaaS", "大数据", "Hadoop", "HDFS", "MapReduce", "Spark", "Hive", "HBase",
+        "NoSQL", "物联网", "RFID", "射频", "传感器", "ZigBee", "MQTT", "边缘计算", "区块链", "机器学习",
+        "深度学习", "神经网络", "人工智能", "数据挖掘", "数字孪生", "微服务", "Docker", "Kubernetes", "车联网",
+        "泛在电力物联网", "虚拟化", "CAP定理", "5G", "泛在网", "无线通信", "网关", "条形码", "病毒", "软件工程",
+        "信息安全", "确认测试", "生物识别", "配置管理", "智能互联网", "数据预处理",
+    ],
+}
+
+SUBJECT_SOURCE_HINTS = {
+    "ds": ("数据结构",),
+    "net": ("计算机网络",),
+    "os": ("操作系统",),
+    "coa": ("计算机组成",),
+    "db": ("数据库",),
+    "newtech": ("信息新技术",),
+}
+
+
+def has_subject_mismatch(q: dict, subj: str) -> bool:
+    if subj not in CS_SUBJECT_ANCHORS:
+        return False
+    text = q["stem"] + " " + " ".join(o["text"] for o in q.get("options", []))
+    low = text.lower()
+    hits = {}
+    for s, kws in CS_SUBJECT_ANCHORS.items():
+        c = 0
+        for kw in kws:
+            if kw.isascii():
+                if len(kw) <= 3:
+                    if re.search(r"(?<![a-zA-Z0-9])" + re.escape(kw.lower()) + r"(?![a-zA-Z0-9])", low):
+                        c += 1
+                elif kw.lower() in low:
+                    c += 1
+            elif kw in text:
+                c += 1
+        if c:
+            hits[s] = c
+    if hits:
+        best_s, best_c = max(hits.items(), key=lambda kv: kv[1])
+        if best_s != subj and hits.get(subj, 0) == 0 and best_c >= 1:
+            return True
+    # Also require positive domain evidence for CS subjects (either anchor hit OR dedicated subject source file)
+    if hits.get(subj, 0) == 0:
+        src_str = " ".join(q.get("sourceNames", []))
+        if not any(h in src_str for h in SUBJECT_SOURCE_HINTS.get(subj, ())):
+            return True
+    return False
 
 
 def quality_score(q: dict) -> int:
     score = 0
     src_str = " ".join(q.get("sourceNames", []))
+    # Strongly prioritize questions that ALREADY have clean, substantive explanations!
+    exp = q.get("explanation", "").strip()
+    if len(exp) >= 20:
+        score += 240
+    elif len(exp) >= 8:
+        score += 190
+
     # Prefer official / clean native-text PDFs over scanned OCR
     if "重点看" in src_str:
         score += 55
@@ -1014,17 +1118,11 @@ def quality_score(q: dict) -> int:
     if "2016年国家电网" in src_str or "2015年国家电网" in src_str or "2014年国家电网" in src_str:
         score += 32
     if "1000题" in src_str:
-        score += 24
+        score += 18
     if "2022年国家电网" in src_str or "2021年国家电网" in src_str or "2020年国家电网" in src_str:
         score += 20
     if "江西" in src_str:
         score += 18
-    # Prefer questions with solid explanations
-    exp_len = len(q.get("explanation", ""))
-    if exp_len >= 25:
-        score += 30
-    elif exp_len >= 8:
-        score += 15
     # Prefer crisp, clean stems
     stem = q["stem"]
     if 18 <= len(stem) <= 220:
@@ -1044,22 +1142,42 @@ def is_clean_candidate(q: dict, subj: str = "") -> bool:
     exp = q.get("explanation", "")
     if len(stem) < 12 or len(stem) > 480:
         return False
+    if PUA_RE.search(stem) or PUA_RE.search(exp):
+        return False
     if IMG_HINT.search(stem) or BAD_OCR.search(stem) or BAD_OCR.search(exp):
         return False
-    # Never allow aptitude/verbal/math-word problems into CS pro subjects!
+    if exp and SCRAMBLED_MATH_RE.search(exp):
+        return False
+    # Never allow aptitude/verbal/math-word problems into CS pro subjects or SGCC culture!
     if subj in ("ds", "net", "os", "coa", "db", "newtech") and APT_IN_PRO_RE.search(stem):
+        return False
+    if subj == "culture":
+        src_str = " ".join(q.get("sourceNames", []))
+        if not any(k in src_str for k in ("重点看", "电力与能源战略", "企业文化", "企化")):
+            if not re.search(r"国家电网|电网|电力|能源|特高压|碳达峰|碳中和|供电|储能|党", stem):
+                return False
+        if re.search(r"文革|鼠药|吃鼠|外文商标|这段文字|最恰当的一项|填入画横线", stem):
+            return False
+    if has_subject_mismatch(q, subj):
         return False
     qtype = q["type"]
     opts = q.get("options", [])
     if qtype in ("single", "multi"):
-        if len(opts) < 4:
+        if len(opts) != 4:
             return False
         keys = [o["key"] for o in opts]
-        if keys[:4] != ["A", "B", "C", "D"]:
+        if keys != ["A", "B", "C", "D"]:
             return False
-        # Ensure answer letters exist in options and no empty option text
+        # Ensure answer letters exist in options, no empty/embedded option labels, no PUA/OCR junk
         for o in opts:
-            if not o["text"] or len(o["text"]) > 180 or BAD_OCR.search(o["text"]):
+            txt = o["text"]
+            if (
+                not txt
+                or len(txt) > 150
+                or PUA_RE.search(txt)
+                or EMBEDDED_OPT_RE.search(txt)
+                or BAD_OCR.search(txt)
+            ):
                 return False
         for ch in q["answer"]:
             if ch not in keys:
@@ -1076,9 +1194,67 @@ def is_clean_candidate(q: dict, subj: str = "") -> bool:
     elif qtype == "judge":
         if q["answer"] not in ("√", "×"):
             return False
+        if JUDGE_LEAK_RE.search(stem):
+            return False
     else:
         return False
     return True
+
+
+# ---------------------------------------------------------------------------
+# 4b. Curated Accurate Explanations for Selected Bank Questions Lacking Notes
+# ---------------------------------------------------------------------------
+CURATED_EXPLANATIONS = {
+    "q_4af3b02fab": "人工智能（AI）是研究、开发用于模拟、延伸和扩展人的智能的理论、方法、技术及应用系统的一门新兴技术科学，故选B。",
+    "q_9ec842d014": "平台经济是指互联网时代下，依托互联网、云计算、大数据等数字技术，以平台为载体连接供需双方的新兴经济业态，故选A。",
+    "q_68c01fde4e": "太阳能储量极其庞大、分布最广且清洁可再生，是地球上最丰富的能源资源，也是未来潜力最大、增长最快的能源之一，故选A。",
+    "q_24c9da0eef": "国家电网有限公司高度重视数字基础设施建设，已建成全球规模最大的电力专用通信网、央企领先的一体化集团级信息系统和国际领先的电网调控中心，故选C。",
+    "q_09bb6101c2": "移动互联网将移动通信与互联网技术相结合，依托手机、平板、采集装置等移动终端实现自动采集、业务操作与服务交互，故选B。",
+    "q_da61d5b975": "物理储能主要包括抽水蓄能、压缩空气储能和飞轮储能；超导储能是利用超导线圈将电能直接以磁场能形式储存，属于电磁储能，故选C。",
+    "q_cc9929c315": "国家电网“具有中国特色国际领先的能源互联网企业”战略目标中，“中国特色”是根本，“国际领先”是追求，“能源互联网”是方向，故选B。",
+    "q_8b5fff0e26": "国家电网战略实施“两步走”安排：到2025年初步建成具有中国特色国际领先的能源互联网企业；到2035年世界一流企业地位巩固提升，保障新型电力系统基本建成，故选A。",
+    "q_2f1048e98a": "截至2025年，国家电网有限公司已连续21年获评国务院国资委中央企业负责人经营业绩考核A级企业，故选C。",
+    "q_064d72bce1": "被誉为中国“水电之母”的丰满水电站始建于1937年，其全面重建工程于2020年9月全面建成投产，是世界水电史上首个“百米级坝高、百亿级库容、百万级装机”大型水电站重建工程，故选C。",
+    "q_f80b10ead2": "无线通信利用电磁波信号能够在自由空间中传播的特性实现远距离或近距离的信息传输与交换，表述准确，故正确。",
+    "q_e502f4a82b": "物联网面向海量异构感知终端，其承载网络具有多元化特点，融合了移动通信网（4G/5G/NB-IoT）、Wi-Fi、ZigBee、蓝牙、卫星通信及有线专网等多种网络，并非单一承载网，故错误。",
+    "q_4c62cde92d": "网关接入鉴权通过对物联网网关设备的合法身份进行校验认证，可有效防止伪造或非法设备接入网络并越权访问系统资源，故正确。",
+    "q_e6a6b75506": "在内存中划分操作系统区域和各用户进程区域属于内存管理（分区与存储保护）的职责；重定位是指将程序中的逻辑地址转换为内存物理地址的过程，故错误。",
+    "q_ff3ddac2dc": "推动煤炭清洁高效利用的重要举措是用集中供热、天然气、电力等优质能源替代污染重、热效率低的民用散烧煤，大力推广“煤改气”“煤改电”，故选A。",
+    "q_47bffa712e": "风电、光伏等可再生能源发电受气象、昼夜和季节等自然条件影响显著，出力具有很强的随机性、波动性和不确定性，故选B。",
+    "q_4a6f7d6b3c": "传统媒体与新兴媒体并非相互取代的对立关系，而是迭代演进、融合发展的关系，能够实现此长彼长、优势互补，故选D。",
+    "q_236ee05879": "“具有中国特色国际领先的能源互联网企业”战略目标深刻回答了国家电网“走什么路（中国特色）、做到什么程度（国际领先）、干成什么样（能源互联网企业）”等重大问题，故选A。",
+    "q_40ebefddce": "在能源开发环节实施以太阳能、风能、水能等清洁能源替代化石能源的“清洁替代”，是应对资源枯竭、环境污染与气候变化的必然规律，故选A。",
+    "q_31682b2457": "建立电价随电力市场供需形势动态波动的价格形成机制，可以通过价格信号引导源网荷储灵活互动，从根本上缓解清洁能源发电与用电负荷时空不匹配问题，故选B。",
+    "q_323a07872a": "综合能源服务面向终端客户电、热、冷、气等多元化用能需求，提供涵盖能源规划设计、工程投资建设、多能源运营及投融资的一体化服务，故选B。",
+    "q_693455ce6f": "受地理毗邻与管网布局决定，全球管道天然气贸易高度集中于跨陆地通道，最主要的流向是从俄罗斯输往欧洲、从加拿大输往美国，故选B。",
+    "q_ed5dc1ab67": "根据《中华人民共和国网络安全法》第二十一条规定，国家实行网络安全等级保护制度，网络运营者应当按照网络安全等级保护制度的要求履行安全保护义务，故选B。",
+    "q_09528cef65": "国家电网有限公司在战略实施中明确业务管理体系聚焦构建新型电力系统，统筹安全保供与绿色低碳转型，故选A。",
+    "q_e771e1aa47": "社会主义核心价值观三个层面为：国家层面“富强、民主、文明、和谐”；社会层面“自由、平等、公正、法治”；公民个人层面“爱国、敬业、诚信、友善”，故选A。",
+    "q_328f4be656": "从上次放置的位置开始顺序扫描内存的是循环首次适应算法（Next Fit）；首次适应算法（First Fit）每次均从空闲分区链的首端（低地址端）开始查找，故错误。",
+    "q_06dd227be0": "在单处理机系统中，多道程序通过时间片轮转和中断机制交替并发执行，同样存在临界资源互斥、进程同步与死锁等并发问题，并非仅影响多处理系统，故错误。",
+    "q_f551e891c4": "5G三大典型应用场景为：eMBB（增强移动宽带，面向3D/超高清视频等大流量业务）、uRLLC（高可靠低时延通信）和mMTC（海量机器类通信），故正确。",
+    "q_e71215c87c": "泛在网强调无所不在的网络覆盖与连接能力，核心体现为空间上的“广泛覆盖”和室内、地下、偏远及各类场景下的“纵深覆盖”，故正确。",
+    "q_ad7b6c3255": "大数据分析技术与云平台工具已高度普及，不仅服务于大型科技企业，也广泛应用于中小企业、公共治理、医疗、教育及电力能源等各行各业，并非大厂专利，故错误。",
+    "q_fa70290800": "电网是电力系统中联系发电厂与电力用户的中间网络，主要包括输电、变电、配电和用电（不含发电环节），故选A。",
+    "q_848fc70e19": "区块链是一种按时间顺序将数据区块以链式结构相连、通过密码学保证不可篡改和不可伪造的去中心化分布式数据库（分布式账本），故选C。",
+    "q_b6e6b8d7d7": "我国能源资源与用电负荷呈逆向分布：约80%的煤炭资源和70%以上的清洁能源集中在西部和北部地区，而70%以上的电力消费集中在东中部地区，故选C。",
+    "q_76867831a7": "为适应未来电动汽车规模化接入与有序充放电需求，需要全面推进电动汽车充电基础设施的网络化、智能化和标准化建设，故选A。",
+    "q_3ccacfe179": "国家电网供电服务“十项承诺”明确规定：受理客户计费电能表校验申请后，应在规定工作日内出具检测结果；未及时受理或出具结果违反了供电服务“十项承诺”，故选D。",
+    "q_d134474ad0": "根据P=UI与线路损耗P损=I²R，在输送相同功率P时，提高输电电压U可成比例减小线路电流I，使线路损耗按电压平方反比大幅下降，是远距离大容量低损耗输电的有效途径，故选A。",
+    "q_d56587ba68": "按照IEEE/CIGRE及我国电力系统稳定导则分类，根据失稳物理特性，电力系统稳定分为功角稳定、电压稳定和频率稳定三大类，故选C。",
+    "q_0bde2c99d2": "分时电价根据电力系统负荷峰谷运行状况，将一天24小时划分为峰、平、谷（及尖峰）等时段，按各时段系统平均边际成本差别计价，以引导削峰填谷，故选D。",
+    "q_2cbb9de10c": "全球气候变暖会直接导致冰川融化、海平面上升和极端天气频发；地震是由地球内部地壳板块构造运动引发的地质灾害，与全球变暖关联性最弱，故选C。",
+    "q_4cf474d710": "根据《电力安全事故应急处置和调查处理条例》，恢复电网运行和电力供应时应优先保证重要电厂厂用电源、重要输变电设备和主干网架，优先恢复重要电力用户、重要城市和重点地区供电，故选A。",
+    "q_4429adf663": "加强电网绿色低碳技术研发、办公节能管理和建立碳排放管理体系均属于降低公司自身碳排放的举措；“实施乡村电气化提升工程”属于推动终端用能“电能替代”、助力全社会减排的举措，故选D。",
+    "q_c9c34e6488": "物联网（IoT）是在互联网基础上延伸和扩展的网络，通过各类信息传感设备将物品与互联网相连接实现智能识别与管理，简言之即“物物相连的互联网”，故正确。",
+    "q_804bbc412a": "在基于端口的VLAN中，VLAN标签的添加、识别与跨VLAN隔离由交换机端口完成，终端主机默认并不感知VLAN号，也不会自行按VLAN号丢弃帧，故错误。",
+    "q_6a17e1507a": "进程控制块（PCB）中存放CPU通用寄存器、程序计数器、程序状态字等现场信息的部分称为处理机状态信息，而非进程控制信息，故错误。",
+    "q_f663bcb842": "传统一维条形码信息容量小、需人工近距离光学可视扫描且难以批量动态读写，无法像RFID射频识别那样实现全自动透明跟踪与贯穿供应链全过程，故错误。",
+    "q_7fde64bf1d": "智能互联网以安全、管理、高效、方便为基本精神；在5G及万物智联时代，网络攻击面显著扩大，安全成为智能互联网第一位的核心要求，故正确。",
+    "q_b0b32ff2e6": "在文件系统中，源程序、目标代码和可执行文件等按无结构的字符/字节流顺序组织，属于无结构文件（流式文件），而非有结构的记录式文件，故错误。",
+    "q_e18a5496cf": "在向量处理机中，链接（Chaining）技术允许在顺序衔接的向量指令并行集（Convoy）间将前序运算结果直接送入后续向量功能部件，从而提高向量流水线并行度，故正确。",
+    "q_e1846e69f8": "射频识别（RFID）利用无线射频信号进行非接触式自动识别，响应速度快，能够准确识别高速运动的物体（如高速公路ETC车辆）并支持多标签同时读取，故错误。",
+}
 
 
 def make_custom_q(raw: dict, qid: str, subject: str, source_label: str) -> dict:
@@ -1125,11 +1301,12 @@ def main():
     def stem_sig(s: str) -> str:
         return re.sub(r"[\s\(\)（）【】\[\].,。，、：:？?！!\"'“”‘’_—\-]+", "", s).lower()[:60]
 
-    def pick(subj: str, qtype: str, count: int, prefer_offset: int = 0):
+    def pick(subj: str, qtype: str, count: int, exam_idx: int = 0):
         cands = pools[subj][qtype]
         picked = []
-        # Stride through top quality candidates so all 3 exams get equally high quality!
-        ordered = cands[prefer_offset:] + cands[:prefer_offset]
+        # Interleave top-ranked candidates across the 3 exams (ei::3 first, then remainder)
+        # so all 3 exams get equally high quality AND explained questions are ALWAYS used first!
+        ordered = cands[exam_idx::3] + [q for i, q in enumerate(cands) if i % 3 != exam_idx]
         for q in ordered:
             sig = stem_sig(q["stem"])
             if q["id"] in used_ids or sig in used_stems:
@@ -1184,8 +1361,8 @@ def main():
             used_stems.add(stem_sig(q["stem"]))
             pub_singles.append(q)
 
-        pub_singles.extend(pick("culture", "single", 11, prefer_offset=ei * 3))
-        pub_singles.extend(pick("aptitude", "single", 14, prefer_offset=ei * 5))
+        pub_singles.extend(pick("culture", "single", 11, exam_idx=ei))
+        pub_singles.extend(pick("aptitude", "single", 14, exam_idx=ei))
         assert len(pub_singles) == 30
 
         for q in pub_singles:
@@ -1211,7 +1388,7 @@ def main():
         for subj, quota in PRO_SINGLE_QUOTA.items():
             extras = custom_by_key.get((subj, "single"), [])
             need = quota - len(extras)
-            selected = pick(subj, "single", need, prefer_offset=ei * 4)
+            selected = pick(subj, "single", need, exam_idx=ei)
             pro_singles.extend(selected)
             pro_singles.extend(extras)
         assert len(pro_singles) == 70
@@ -1233,7 +1410,7 @@ def main():
         for subj, quota in PRO_MULTI_QUOTA.items():
             extras = custom_by_key.get((subj, "multi"), [])
             need = quota - len(extras)
-            selected = pick(subj, "multi", need, prefer_offset=ei * 2)
+            selected = pick(subj, "multi", need, exam_idx=ei)
             pro_multis.extend(extras)
             pro_multis.extend(selected)
         assert len(pro_multis) == 25
@@ -1245,13 +1422,18 @@ def main():
         # --- Section 5: Pro True/False (30 Qs × 0.5 pt = 15.0 pts) ---
         pro_judges = []
         for subj, quota in PRO_JUDGE_QUOTA.items():
-            selected = pick(subj, "judge", quota, prefer_offset=ei * 3)
+            selected = pick(subj, "judge", quota, exam_idx=ei)
             pro_judges.extend(selected)
         assert len(pro_judges) == 30
         rng.shuffle(pro_judges)
         for q in pro_judges:
             num += 1
             qs.append({**q, "num": num, "section": "pro_judge", "points": 0.5})
+
+        # Apply curated explanations for any selected bank question lacking a clean note
+        for q in qs:
+            if len(q.get("explanation", "").strip()) < 12 and q["id"] in CURATED_EXPLANATIONS:
+                q["explanation"] = CURATED_EXPLANATIONS[q["id"]]
 
         # Hard invariants check!
         total_q = len(qs)
@@ -1262,6 +1444,18 @@ def main():
         assert total_pts == 100.0, f"Expected 100.0 pts, got {total_pts}"
         assert pub_pts == 20.0, f"Expected 20.0 pub pts, got {pub_pts}"
         assert pro_pts == 80.0, f"Expected 80.0 pro pts, got {pro_pts}"
+        for q in qs:
+            exp = q.get("explanation", "").strip()
+            assert len(exp) >= 12, f"Missing/short explanation on {cfg['id']} #{q['num']} ({q['id']}): {exp!r}"
+            fields = [q["stem"], exp] + [o["text"] for o in q["options"]]
+            for ft in fields:
+                assert not PUA_RE.search(ft), f"PUA char leaked into {cfg['id']} #{q['num']} ({q['id']})"
+                assert not BAD_OCR.search(ft), f"OCR/watermark leaked into {cfg['id']} #{q['num']} ({q['id']}): {ft[:80]}"
+            if q["type"] in ("single", "multi"):
+                for o in q["options"]:
+                    assert not EMBEDDED_OPT_RE.search(o["text"]), f"Embedded opt in {cfg['id']} #{q['num']} ({q['id']}): {o}"
+            elif q["type"] == "judge":
+                assert not JUDGE_LEAK_RE.search(q["stem"]), f"Judge stem leak in {cfg['id']} #{q['num']} ({q['id']})"
 
         exams.append({
             **cfg,
