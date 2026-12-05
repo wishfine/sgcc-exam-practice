@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+scripts/ocr_cache/
+*.log
+.vite/
+playwright-report/
+test-results/
+*.tsbuildinfo
+scripts/audit_report.json
